@@ -1,0 +1,10 @@
+node_modules
+.next
+.env.local
+.env
+!.env.example
+dist
+coverage
+.prisma
+playwright-report
+test-results

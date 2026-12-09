@@ -1,0 +1,65 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export default function Navbar({ session, vip }: { session: { userId: string; role: string } | null; vip: { active: boolean; subscription: any } | null }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const isVip = vip?.active;
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/");
+    router.refresh();
+  }
+
+  return (
+    <header className="sticky top-0 z-40 bg-sd-bg/95 backdrop-blur border-b border-sd-border">
+      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2 font-black tracking-tight text-lg">
+          <span className="w-8 h-8 rounded-lg bg-sd-green grid place-items-center text-sd-bg">⚽</span>
+          ScoreDash
+          <span className="hidden sm:inline ml-2 text-xs font-semibold bg-sd-card border border-sd-border px-2 py-0.5 rounded-full text-sd-muted">VIP Tips</span>
+        </Link>
+
+        <nav className="hidden md:flex items-center gap-6 text-sm">
+          <Link href="/" className="hover:text-sd-green">Home</Link>
+          <a href="#packages" className="hover:text-sd-green">Packages</a>
+          <a href="#winning" className="hover:text-sd-green">Winning History</a>
+          {session?.role === "ADMIN" && <Link href="/admin" className="text-sd-gold font-semibold">Admin</Link>}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          {isVip && (
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+              VIP active
+            </span>
+          )}
+          {session ? (
+            <>
+              <Link href="/account" className="hidden sm:inline text-sm px-3 py-1.5 rounded-full border border-sd-border hover:bg-sd-card">Account</Link>
+              <button onClick={logout} className="text-sm bg-white text-sd-bg px-4 py-1.5 rounded-full font-semibold hover:bg-zinc-100">Logout</button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="text-sm px-4 py-1.5 rounded-full border border-sd-border hover:bg-sd-card">Login</Link>
+              <Link href="/register" className="text-sm bg-sd-green hover:bg-sd-greenHover text-sd-bg px-4 py-1.5 rounded-full font-bold">Join VIP</Link>
+            </>
+          )}
+          <button onClick={() => setOpen((v) => !v)} className="md:hidden w-9 h-9 grid place-items-center rounded-full border border-sd-border">☰</button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="md:hidden border-t border-sd-border bg-sd-card px-4 py-3 space-y-2">
+          <Link href="/" onClick={() => setOpen(false)} className="block py-2">Home</Link>
+          <a href="#packages" onClick={() => setOpen(false)} className="block py-2">Packages</a>
+          <a href="#winning" onClick={() => setOpen(false)} className="block py-2">Winning History</a>
+          {session?.role === "ADMIN" && <Link href="/admin" onClick={() => setOpen(false)} className="block py-2 text-sd-gold">Admin</Link>}
+          {session && <Link href="/account" onClick={() => setOpen(false)} className="block py-2">Account</Link>}
+        </div>
+      )}
+    </header>
+  );
+}
