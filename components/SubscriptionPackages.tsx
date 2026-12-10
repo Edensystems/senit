@@ -1,37 +1,167 @@
 import Link from "next/link";
-import { formatKes } from "@/lib/utils";
 
-export type Plan = { id: string; name: string; description?: string | null; price: any; durationHours: number; isActive?: boolean };
+export type Plan = {
+  id: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  price: any;
+  currency?: string | null;
+  durationHours: number;
+  durationValue?: number | null;
+  durationUnit?: string | null;
+  benefits?: string[] | null;
+  badge?: string | null;
+  isPopular?: boolean;
+  displayOrder?: number;
+  isActive?: boolean;
+};
 
-const durationLabel: Record<string, string> = { Silver: "24 hours", Gold: "7 days", Platinum: "30 days" };
+function formatPrice(price: any, currency?: string | null) {
+  const cur = currency || "KES";
+  const n = typeof price === "string" ? Number(price) : Number(price);
+  const formatted = n.toLocaleString("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  if (cur === "KES") return `KSH ${formatted}`;
+  return `${cur} ${formatted}`;
+}
+
+function durationLabel(p: Plan): string {
+  if (p.durationValue && p.durationUnit) {
+    const v = p.durationValue;
+    const u = p.durationUnit.toLowerCase();
+    // singular/plural
+    const unit = v === 1 ? u.slice(0, -1) : u;
+    return `${v} ${unit}`;
+  }
+  // fallback to durationHours
+  if (p.durationHours === 24) return "1 day";
+  if (p.durationHours === 168) return "7 days";
+  if (p.durationHours === 720) return "1 month";
+  return `${p.durationHours} hours`;
+}
+
+function durationShort(p: Plan): string {
+  // for price subtitle e.g. "/ Day"
+  if (p.durationValue && p.durationUnit) {
+    const u = p.durationUnit.toLowerCase();
+    if (u === "days" || u === "day") return p.durationValue === 1 ? "Day" : `${p.durationValue} Days`;
+    if (u === "months" || u === "month") return p.durationValue === 1 ? "Month" : `${p.durationValue} Months`;
+    if (u === "weeks") return p.durationValue === 1 ? "Week" : `${p.durationValue} Weeks`;
+    if (u === "years") return p.durationValue === 1 ? "Year" : `${p.durationValue} Years`;
+    if (u === "hours") return `${p.durationValue} Hours`;
+  }
+  if (p.durationHours === 24) return "Day";
+  if (p.durationHours === 168) return "Week";
+  if (p.durationHours === 720) return "Month";
+  return `${p.durationHours}h`;
+}
+
+function cardStyle(name: string, isPopular?: boolean) {
+  const n = name.toLowerCase();
+  if (n === "platinum" || (isPopular && n === "platinum")) {
+    return {
+      wrap: "bg-gradient-to-br from-emerald-900 via-green-800 to-teal-900 border-emerald-700/50 shadow-[0_0_40px_rgba(16,185,129,0.15)]",
+      accent: "text-emerald-300",
+      button: "bg-emerald-500 hover:bg-emerald-400 text-white shadow-lg shadow-emerald-500/20",
+      badge: "bg-emerald-400 text-emerald-950",
+    };
+  }
+  if (n === "gold" || isPopular) {
+    return {
+      wrap: "bg-gradient-to-br from-slate-800 via-blue-900 to-slate-900 border-amber-500/30 shadow-[0_0_40px_rgba(245,158,11,0.12)] ring-1 ring-amber-500/10",
+      accent: "text-amber-400",
+      button: "bg-amber-500 hover:bg-amber-400 text-slate-900 shadow-lg shadow-amber-500/20",
+      badge: "bg-amber-400 text-slate-900",
+    };
+  }
+  // Silver
+  return {
+    wrap: "bg-gradient-to-br from-zinc-800 via-zinc-800 to-neutral-900 border-zinc-700/50",
+    accent: "text-zinc-300",
+    button: "bg-white hover:bg-zinc-100 text-zinc-900",
+    badge: "bg-zinc-200 text-zinc-800",
+  };
+}
 
 export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
-  const sorted = [...plans].sort((a, b) => Number(a.price) - Number(b.price));
+  const sorted = [...plans].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || Number(a.price) - Number(b.price));
+  const hasPlans = sorted.length > 0;
+
   return (
-    <section id="packages" className="mt-10">
-      <h2 className="text-xl font-black">Subscription Packages</h2>
-      <p className="text-sm text-sd-muted">Choose a plan — unlocks all paid predictions.</p>
-      <div className="mt-4 grid md:grid-cols-3 gap-4">
-        {sorted.map((p) => {
-          const recommended = p.name === "Gold";
-          return (
-            <div key={p.id} className={`relative rounded-2xl border p-5 bg-sd-card shadow-card ${recommended ? "border-sd-green ring-1 ring-sd-green/30" : "border-sd-border"}`}>
-              {recommended && <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-sd-green text-sd-bg text-xs font-black px-3 py-1 rounded-full">RECOMMENDED</span>}
-              <div className="text-center">
-                <div className="text-sm tracking-widest text-sd-muted font-bold">{p.name.toUpperCase()}</div>
-                <div className="mt-1 text-3xl font-black">{formatKes(p.price)}</div>
-                <div className="text-xs text-sd-muted">{durationLabel[p.name] || `${p.durationHours} hours`}</div>
-                {p.description && <div className="text-xs text-sd-muted mt-2">{p.description}</div>}
-              </div>
-              <Link
-                href={`/checkout?plan=${p.id}`}
-                className={`mt-5 block text-center rounded-full py-3 font-bold ${recommended ? "bg-sd-green text-sd-bg hover:bg-sd-greenHover" : "bg-white text-sd-bg hover:bg-zinc-100"}`}
-              >
-                Subscribe Now
-              </Link>
-            </div>
-          );
-        })}
+    <section id="packages" className="mt-14 relative overflow-hidden rounded-[2rem] border border-white/[0.06] bg-[#0B1220]">
+      {/* Stadium-inspired background */}
+      <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/40 via-[#0B1220] to-[#0B1220]" />
+      <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 80px, rgba(16,185,129,0.3) 80px, rgba(16,185,129,0.3) 82px)` }} />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-emerald-600/10 blur-[120px] rounded-full pointer-events-none" />
+
+      <div className="relative px-5 md:px-8 py-10 md:py-14">
+        {/* Hero */}
+        <div className="text-center max-w-2xl mx-auto">
+          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-[11px] font-black tracking-[0.2em] text-emerald-400">PRICING</div>
+          <h2 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-white">
+            Get VIP Membership
+          </h2>
+          <p className="mt-3 text-sm md:text-[15px] leading-relaxed text-white/60">
+            Unlock all premium football predictions, expert analysis and daily winning tips. Choose the plan that fits your game — cancel anytime.
+          </p>
+        </div>
+
+        {/* Cards */}
+        {!hasPlans ? (
+          <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center text-sm text-white/60">No active plans. Check back soon — administrators are updating pricing.</div>
+        ) : (
+          <div className="mt-10 grid md:grid-cols-3 gap-5 lg:gap-6 items-stretch">
+            {sorted.map((p) => {
+              const style = cardStyle(p.name, !!p.isPopular);
+              const popular = !!p.isPopular;
+              const badgeText = p.badge || (popular ? "Most Popular" : null);
+              const benefits = p.benefits && p.benefits.length > 0 ? p.benefits : p.description ? [p.description] : [];
+              return (
+                <div
+                  key={p.id}
+                  className={`relative flex flex-col rounded-[1.7rem] border p-6 md:p-7 ${style.wrap} ${popular ? "md:-mt-2 md:mb-2 scale-[1.02]" : ""}`}
+                >
+                  {badgeText && (
+                    <div className={`absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[10px] font-black tracking-widest ${style.badge}`}>
+                      {badgeText.toUpperCase()}
+                    </div>
+                  )}
+                  <div className="text-center">
+                    <div className={`text-[11px] font-black tracking-[0.18em] ${style.accent}`}>{p.name.toUpperCase()}</div>
+                    {p.code && <div className="text-[10px] font-mono text-white/30 tracking-widest mt-0.5">{p.code}</div>}
+                    <div className="mt-4 flex items-baseline justify-center gap-1">
+                      <span className="text-3xl md:text-[2rem] font-black text-white">{formatPrice(p.price, p.currency)}</span>
+                    </div>
+                    <div className="text-xs font-semibold tracking-wide text-white/50">/ {durationShort(p)}</div>
+                    <div className="text-xs text-white/40 mt-1">{durationLabel(p)} access • {p.currency || "KES"}</div>
+                    {p.description && <div className="text-xs leading-relaxed text-white/60 mt-3 line-clamp-3">{p.description}</div>}
+                  </div>
+
+                  {benefits.length > 0 && (
+                    <ul className="mt-6 space-y-3 flex-1">
+                      {benefits.map((b, i) => (
+                        <li key={i} className="flex gap-3 text-sm leading-relaxed text-white/80">
+                          <span className={`mt-1 h-1.5 w-1.5 rounded-full flex-shrink-0 ${popular ? "bg-amber-400" : p.name.toLowerCase() === "platinum" ? "bg-emerald-400" : "bg-white/60"}`} />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <Link
+                    href={`/checkout/${p.id}`}
+                    className={`mt-7 block text-center rounded-full py-3.5 text-sm font-black tracking-wide transition ${style.button}`}
+                  >
+                    Subscribe Now
+                  </Link>
+                  <div className="mt-3 text-center text-[10px] tracking-wide text-white/30">Secure via Kora • M-Pesa supported</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-6 text-center text-xs text-white/35">Prices from database • No hardcoding • Plans updated by administrators in real time</div>
       </div>
     </section>
   );

@@ -32,10 +32,37 @@ export const matchSchema = z.object({
 });
 
 export const planUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(50).optional(),
+  code: z.string().trim().min(2).max(20).regex(/^[A-Z0-9_-]+$/, "Code must be uppercase alphanumeric with _-").optional().transform(v => v ? v.toUpperCase().trim() : v),
   price: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  currency: z.string().trim().length(3).regex(/^[A-Z]{3}$/, "Currency must be 3-letter code").optional().transform(v => v ? v.toUpperCase() : v),
+  durationValue: z.number().int().positive().optional(),
+  durationUnit: z.enum(["HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"]).optional(),
   durationHours: z.number().int().positive().optional(),
+  benefits: z.array(z.string().trim().min(2).max(200)).max(10).optional().nullable(),
+  badge: z.string().trim().max(50).optional().nullable(),
+  isPopular: z.boolean().optional(),
+  displayOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
   description: z.string().max(500).optional().nullable(),
+}).refine(d => !(d.durationValue != null && d.durationUnit == null) && !(d.durationUnit != null && d.durationValue == null), {
+  message: "durationValue and durationUnit must be provided together",
+  path: ["durationValue"],
+});
+
+export const planCreateSchema = z.object({
+  name: z.string().trim().min(2).max(50),
+  code: z.string().trim().min(2).max(20).regex(/^[A-Z0-9_-]+$/, "Code must be uppercase alphanumeric with _-").transform(v => v.toUpperCase().trim()),
+  description: z.string().trim().max(500).optional().nullable(),
+  price: z.string().regex(/^\d+(\.\d{1,2})?$/).or(z.number().transform(String)),
+  currency: z.string().trim().length(3).regex(/^[A-Z]{3}$/).default("KES").transform(v => v.toUpperCase()),
+  durationValue: z.number().int().positive(),
+  durationUnit: z.enum(["HOURS", "DAYS", "WEEKS", "MONTHS", "YEARS"]),
+  benefits: z.array(z.string().trim().min(2).max(200)).max(10).optional().default([]),
+  badge: z.string().trim().max(50).optional().nullable(),
+  isPopular: z.boolean().default(false),
+  displayOrder: z.number().int().min(0).default(0),
+  isActive: z.boolean().default(true),
 });
 
 export const testimonialSchema = z.object({

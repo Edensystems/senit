@@ -4,6 +4,13 @@ export function isKoraMock() {
   return process.env.KORA_MOCK === "true" || process.env.KORA_SECRET_KEY === "mock";
 }
 
+function koraBaseUrl() {
+  return (process.env.KORA_BASE_URL || "https://api.korapay.com").replace(/\/$/, "");
+}
+function appBaseUrl() {
+  return process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+}
+
 export async function koraInitializeCharge(params: {
   reference: string;
   amount: string;
@@ -21,8 +28,8 @@ export async function koraInitializeCharge(params: {
     };
   }
   const key = process.env.KORA_SECRET_KEY!;
-  // Kora mobile-money charge — adjust per merchant capabilities
-  const res = await fetch("https://api.korapay.com/merchant/api/v1/charges/mobile-money", {
+  const base = koraBaseUrl();
+  const res = await fetch(`${base}/merchant/api/v1/charges/mobile-money`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     body: JSON.stringify({
@@ -32,7 +39,7 @@ export async function koraInitializeCharge(params: {
       customer: { email: params.email, name: params.email },
       mobile_money: { number: params.phoneNumber },
       narration: params.narration || `ScoreDash ${params.reference}`,
-      notification_url: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/kora/webhook`,
+      notification_url: `${appBaseUrl()}/api/payments/kora/webhook`,
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -49,20 +56,20 @@ export async function koraInitializeCharge(params: {
 
 export async function koraVerifyCharge(reference: string) {
   if (isKoraMock()) {
-    // In mock, verify always succeeds if payment exists locally; caller checks DB amount
     return { ok: true as const, status: "success" as const, amount: null, currency: "KES", raw: { mock: true } };
   }
   const key = process.env.KORA_SECRET_KEY!;
-  const res = await fetch(`https://api.korapay.com/merchant/api/v1/charges/${encodeURIComponent(reference)}`, {
+  const base = koraBaseUrl();
+  const res = await fetch(`${base}/merchant/api/v1/charges/${encodeURIComponent(reference)}`, {
     headers: { Authorization: `Bearer ${key}` },
   });
   const data = await res.json().catch(() => ({}));
-  const success = res.ok && (data.data?.status === "success" || data.data?.status === "successful");
+  const success = res.ok && (data.data?.status === "success" || data.data?.status === "successful" || data.status === true);
   return {
     ok: success as boolean,
-    status: (data.data?.status as string) || "unknown",
-    amount: data.data?.amount ?? null,
-    currency: data.data?.currency ?? "KES",
+    status: (data.data?.status as string) || data.status || "unknown",
+    amount: data.data?.amount ?? data.amount ?? null,
+    currency: data.data?.currency ?? data.currency ?? "KES",
     raw: data,
   };
 }
@@ -70,17 +77,18 @@ export async function koraVerifyCharge(reference: string) {
 export function verifyKoraWebhookSignature(rawBody: string, signature: string | null) {
   const secret = process.env.KORA_WEBHOOK_SECRET;
   if (!secret || secret === "whsec_mock") {
-    // In mock/dev allow missing signature but log
     return isKoraMock() ? true : false;
   }
   if (!signature) return false;
+  // Kora doc: HMAC SHA256 hex of rawBody with WEBHOOK_SECRET, header x-korapay-signature or x-kora-signature
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-  // Kora sends hex; compare timing-safe
+  // Also support base64 variant if provider sends it
+  const expectedB64 = crypto.createHmac("sha256", secret).update(rawBody).digest("base64");
   try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  } catch {
-    return expected === signature;
-  }
+    if (signature.length === expected.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return true;
+    if (signature.length === expectedB64.length && crypto.timingSafeEqual(Buffer.from(expectedB64), Buffer.from(signature))) return true;
+  } catch {}
+  return expected === signature || expectedB64 === signature;
 }
 
 export function generateReference() {

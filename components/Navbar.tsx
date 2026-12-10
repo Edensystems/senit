@@ -47,7 +47,7 @@ export default function Navbar({ session, vip }: { session: { userId: string; ro
               <Link href="/register" className="text-sm bg-sd-green hover:bg-sd-greenHover text-sd-bg px-4 py-1.5 rounded-full font-bold">Join VIP</Link>
             </>
           )}
-          <button onClick={() => setOpen((v) => !v)} className="md:hidden w-9 h-9 grid place-items-center rounded-full border border-sd-border">☰</button>
+          <button onClick={() => setOpen((v) => !v)} aria-label="Toggle menu" aria-expanded={open} className="md:hidden w-9 h-9 grid place-items-center rounded-full border border-sd-border hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-sd-green">☰</button>
         </div>
       </div>
 

@@ -4,17 +4,71 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  // Plans
+  // Plans — with code, currency, durationValue/Unit, benefits, isPopular (M1)
   const plans = [
-    { name: "Silver", description: "24 hours VIP access — all paid predictions", price: "200", durationHours: 24, displayOrder: 1 },
-    { name: "Gold", description: "7 days VIP access — most popular", price: "700", durationHours: 168, displayOrder: 2 },
-    { name: "Platinum", description: "30 days VIP access — best value", price: "2000", durationHours: 720, displayOrder: 3 },
+    {
+      name: "Silver",
+      code: "SILVER",
+      description: "24 hours VIP access — all paid predictions",
+      price: "200",
+      currency: "KES",
+      durationHours: 24,
+      durationValue: 1,
+      durationUnit: "DAYS",
+      benefits: ["Daily VIP predictions", "Access to premium matches", "Expert football predictions"],
+      isPopular: false,
+      badge: null,
+      displayOrder: 1,
+    },
+    {
+      name: "Gold",
+      code: "GOLD",
+      description: "7 days VIP access — most popular",
+      price: "700",
+      currency: "KES",
+      durationHours: 168,
+      durationValue: 7,
+      durationUnit: "DAYS",
+      benefits: ["Full weekly VIP access", "Premium match predictions", "Access to all paid predictions during the subscription period"],
+      isPopular: true,
+      badge: "Most Popular",
+      displayOrder: 2,
+    },
+    {
+      name: "Platinum",
+      code: "PLATINUM",
+      description: "30 days VIP access — best value",
+      price: "2000",
+      currency: "KES",
+      durationHours: 720,
+      durationValue: 1,
+      durationUnit: "MONTHS",
+      benefits: ["Monthly VIP access", "All premium predictions", "Continuous access throughout the subscription period"],
+      isPopular: false,
+      badge: null,
+      displayOrder: 3,
+    },
   ];
   for (const p of plans) {
     await prisma.subscriptionPlan.upsert({
       where: { name: p.name },
       update: {},
       create: p as any,
+    });
+  }
+  // Backfill new fields for existing plans that predate M1 (where code is null)
+  for (const p of plans) {
+    await prisma.subscriptionPlan.updateMany({
+      where: { name: p.name, code: null },
+      data: {
+        code: p.code,
+        currency: p.currency,
+        durationValue: p.durationValue,
+        durationUnit: p.durationUnit,
+        benefits: p.benefits as any,
+        isPopular: p.isPopular,
+        badge: p.badge,
+      },
     });
   }
 

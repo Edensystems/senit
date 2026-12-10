@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { normalizeKePhone } from "@/lib/phone";
 import { koraInitializeCharge, generateReference, isKoraMock } from "@/lib/kora";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { initializePaymentSchema } from "@/lib/validation";
 
 export async function POST(req: NextRequest) {
   const session = await getSession();
@@ -16,10 +17,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const planId: string = body?.planId;
   const phoneRaw: string = body?.phoneNumber || body?.phone || "";
-  if (!planId) return NextResponse.json({ error: "planId required" }, { status: 400 });
+  const parsed = initializePaymentSchema.safeParse({ planId, phoneNumber: phoneRaw });
+  if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.errors[0]?.message, code: "VALIDATION_ERROR" }, { status: 400 });
 
   const phone = normalizeKePhone(phoneRaw);
-  if (!phone) return NextResponse.json({ error: "Invalid Kenyan phone number" }, { status: 400 });
+  if (!phone) return NextResponse.json({ success: false, error: "Invalid Kenyan phone number", code: "INVALID_PHONE" }, { status: 400 });
 
   const plan = await prisma.subscriptionPlan.findUnique({ where: { id: planId } });
   if (!plan || !plan.isActive) return NextResponse.json({ error: "Package not available" }, { status: 400 });
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
 
   if (!kora.ok) {
     await prisma.payment.update({ where: { id: payment.id }, data: { status: "FAILED", providerResponse: kora.raw as any } });
-    return NextResponse.json({ error: kora.error || "Payment initiation failed" }, { status: 502 });
+    return NextResponse.json({ success: false, error: kora.error || "Payment initiation failed", code: "PROVIDER_ERROR" }, { status: 502 });
   }
 
   const updated = await prisma.payment.update({
@@ -77,5 +79,6 @@ export async function POST(req: NextRequest) {
     }, 4000);
   }
 
-  return NextResponse.json({ reference: updated.reference, status: updated.status, checkout_url: updated.checkoutUrl, amount: amountStr });
+  console.info("[audit] payment_initialize user=%s plan=%s ref=%s phone=%s", session.userId, plan.id, reference, phone);
+  return NextResponse.json({ success: true, reference: updated.reference, status: updated.status, checkout_url: updated.checkoutUrl, checkoutUrl: updated.checkoutUrl, amount: amountStr, currency: "KES" });
 }

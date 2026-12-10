@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { isVipActive } from "@/lib/subscription";
+import { canViewPaidPrediction } from "@/lib/subscription";
 import { nairobiDateRange, nairobiTodayISO } from "@/lib/utils";
 import HomeClient from "@/components/HomeClient";
 
@@ -38,7 +38,22 @@ async function getMatchesForDate(dateISO: string, hasVip: boolean) {
 async function getPlansSafe() {
   try {
     const plans = await prisma.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { displayOrder: "asc" } });
-    return plans.map((p) => ({ id: p.id, name: p.name, description: p.description, price: p.price.toString(), durationHours: p.durationHours }));
+    return plans.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      description: p.description,
+      price: p.price.toString(),
+      currency: p.currency,
+      durationHours: p.durationHours,
+      durationValue: p.durationValue,
+      durationUnit: p.durationUnit,
+      benefits: p.benefits as any,
+      badge: p.badge,
+      isPopular: p.isPopular,
+      displayOrder: p.displayOrder,
+      isActive: p.isActive,
+    }));
   } catch (e: any) {
     console.warn("[page] getPlans DB unavailable:", e?.message?.slice(0, 300));
     return [];
@@ -55,14 +70,23 @@ async function getTestimonialsSafe() {
   }
 }
 
-async function getWinningSafe() {
+async function getWinningSafe(hasVip: boolean) {
   try {
     const winning = await prisma.match.findMany({
       where: { isPublished: true, resultStatus: "WON", isArchived: false },
       orderBy: { matchDate: "desc" },
       take: 24,
     });
-    return winning.map((m) => ({ ...m, odds: m.odds.toString(), matchDate: m.matchDate.toISOString() }));
+    return winning.map((m: any) => {
+      const locked = m.matchType === "PAID" && !hasVip;
+      return {
+        ...m,
+        odds: m.odds.toString(),
+        matchDate: m.matchDate.toISOString(),
+        prediction: locked ? null : m.prediction,
+        isLocked: locked,
+      };
+    });
   } catch (e: any) {
     console.warn("[page] getWinning DB unavailable:", e?.message?.slice(0, 300));
     return [];
@@ -74,8 +98,7 @@ export default async function HomePage() {
   let hasVip = false;
   try {
     session = await getSession();
-    const vip = session ? await isVipActive(session.userId) : { active: false as const };
-    hasVip = !!(vip as any).active;
+    hasVip = await canViewPaidPrediction(session?.userId || null, (session as any)?.role || null);
   } catch (e: any) {
     console.warn("[page] session/vip DB error:", e?.message?.slice(0, 300));
   }
@@ -88,7 +111,7 @@ export default async function HomePage() {
     getMatchesForDate(active, hasVip),
     getPlansSafe(),
     getTestimonialsSafe(),
-    getWinningSafe(),
+    getWinningSafe(hasVip),
   ]);
 
   const dbDown = matches.length === 0 && plansPlain.length === 0 && testimonials.length === 0 && winning.length === 0;

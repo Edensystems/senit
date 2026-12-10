@@ -29,6 +29,7 @@ enum SubscriptionStatus {
   ACTIVE
   EXPIRED
   CANCELLED
+  REVOKED
 }
 
 enum PaymentStatus {
@@ -38,6 +39,7 @@ enum PaymentStatus {
   FAILED
   CANCELLED
   REFUNDED
+  EXPIRED
 }
 
 enum PaymentProvider {
@@ -94,10 +96,17 @@ model Match {
 model SubscriptionPlan {
   id            String   @id @default(uuid()) @db.Uuid
   name          String   @unique
+  code          String?  @unique // e.g. SILVER, GOLD, PLATINUM (nullable for migration, app requires)
   description   String?
   price         Decimal  @db.Decimal(10, 2)
+  currency      String   @default("KES")
   durationHours Int      @map("duration_hours")
+  durationValue Int?     @map("duration_value") // e.g. 1,7,1
+  durationUnit  String?  @map("duration_unit") // HOURS|DAYS|WEEKS|MONTHS|YEARS
+  benefits      Json?    // string[]
+  badge         String?  // e.g. Most Popular
   isActive      Boolean  @default(true) @map("is_active")
+  isPopular     Boolean  @default(false) @map("is_popular")
   displayOrder  Int      @default(0) @map("display_order")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
@@ -145,6 +154,7 @@ model Payment {
   status            PaymentStatus @default(INITIATED)
   checkoutUrl       String?       @map("checkout_url")
   providerResponse  Json?         @map("provider_response")
+  paidAt            DateTime?     @map("paid_at")
   verifiedAt        DateTime?     @map("verified_at")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
@@ -154,6 +164,21 @@ model Payment {
   @@index([userId])
   @@index([status])
   @@map("payments")
+}
+
+model PaymentWebhookEvent {
+  id               String   @id @default(uuid()) @db.Uuid
+  provider         PaymentProvider @default(KORA)
+  eventReference   String   @unique @map("event_reference")
+  paymentReference String   @map("payment_reference")
+  eventType        String?  @map("event_type")
+  processingStatus String   @default("PENDING") @map("processing_status")
+  receivedAt       DateTime @default(now()) @map("received_at")
+  processedAt      DateTime? @map("processed_at")
+  payload          Json?    @map("payload")
+
+  @@index([paymentReference])
+  @@map("payment_webhook_events")
 }
 
 model Testimonial {

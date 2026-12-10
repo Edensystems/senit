@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { calculateExpiry, renewalStartsAt } from "@/lib/subscription";
+import { calculateExpiration, renewalStartsAt } from "@/lib/subscription";
 
 export async function handleSuccessfulPayment(reference: string, providerReference: string | null, currency: string, amountStr: string | null, raw: any) {
   const payment = await prisma.payment.findUnique({ where: { reference }, include: { plan: true } });
@@ -10,12 +10,12 @@ export async function handleSuccessfulPayment(reference: string, providerReferen
   if (currency && currency !== payment.currency) throw new Error("Currency mismatch");
   if (amountStr) {
     const expected = Number(payment.amount.toString());
-    const got = Number(amountStr);
-    if (Math.abs(expected - got) > 0.01) throw new Error(`Amount mismatch expected ${expected} got ${got}`);
+    const got = Number(String(amountStr).replace(/[^0-9.]/g, ""));
+    if (!isNaN(expected) && !isNaN(got) && Math.abs(expected - got) > 0.01) throw new Error(`Amount mismatch expected ${expected} got ${got}`);
   }
 
-  // Determine subscription window
-  const plan = payment.plan;
+  // Determine subscription window — queue after existing active (never destroy)
+  const plan = payment.plan as any;
   const now = new Date();
   // Find active sub for renewal policy
   const existing = await prisma.subscription.findFirst({
@@ -23,12 +23,12 @@ export async function handleSuccessfulPayment(reference: string, providerReferen
     orderBy: { expiresAt: "desc" },
   });
   const startsAt = renewalStartsAt(existing?.expiresAt || null, now);
-  const expiresAt = calculateExpiry(startsAt, plan.durationHours);
+  const expiresAt = calculateExpiration(startsAt, plan);
 
   const result = await prisma.$transaction(async (tx) => {
     const updatedPayment = await tx.payment.update({
       where: { id: payment.id },
-      data: { status: "SUCCESSFUL", providerReference: providerReference || payment.providerReference, verifiedAt: now, providerResponse: raw as any },
+      data: { status: "SUCCESSFUL", providerReference: providerReference || payment.providerReference, paidAt: now, verifiedAt: now, providerResponse: raw as any },
     });
 
     // If a subscription already exists for this payment (retry), return it
