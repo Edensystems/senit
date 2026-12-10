@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const reference: string | undefined = data.reference || data.payment_reference || body.reference || data.paymentReference;
   const statusRaw: string | undefined = (data.status || data.payment_status || body.status || body.event) as string;
   const amount = data.amount != null ? String(data.amount) : body.amount != null ? String(body.amount) : null;
-  const currency: string | undefined = data.currency || body.currency || "KES";
+  const currency: string = data.currency || body.currency || "KES";
   const eventType: string | undefined = body.event || data.event || statusRaw;
 
   if (!reference) return NextResponse.json({ error: "Missing reference", code: "MISSING_REFERENCE" }, { status: 400 });
