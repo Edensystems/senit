@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { registerSchema } from "@/lib/validation";
-import { normalizeKePhone } from "@/lib/phone";
+import { normalizeInternationalPhone } from "@/lib/phone";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { resolveRegionalContext } from "@/lib/geo/geo.service";
+import { getRegionalConfig } from "@/lib/geo/country-config";
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,17 +25,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.errors[0]?.message || "Invalid input", code: "VALIDATION_ERROR" }, { status: 400 });
     }
 
-    const { firstName, lastName, email, phoneNumber, password } = parsed.data;
-    const normalizedPhone = normalizeKePhone(phoneNumber);
+    const { firstName, lastName, email, phoneNumber, password, countryCode: bodyCountry, currency: bodyCurrency, timezone: bodyTimezone } = parsed.data;
+
+    // Resolve regional context (server-side) and validate any user-selected country
+    const geoCtx = await resolveRegionalContext({
+      headers: req.headers as any,
+      cookies: req.cookies as any,
+      ip,
+    });
+
+    if (bodyCountry && !getRegionalConfig(bodyCountry)) {
+      return NextResponse.json({ success: false, error: "Unsupported country code", code: "INVALID_COUNTRY" }, { status: 400 });
+    }
+    const chosenConfig = (bodyCountry ? getRegionalConfig(bodyCountry) : null) || geoCtx.regional;
+    const countrySource = bodyCountry ? "preference" : geoCtx.source;
+
+    const normalizedPhone = normalizeInternationalPhone(phoneNumber, chosenConfig.countryCode);
     if (!normalizedPhone) {
-      return NextResponse.json({ success: false, error: "Invalid Kenyan phone number", code: "INVALID_PHONE" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Invalid phone number for selected region", code: "INVALID_PHONE" }, { status: 400 });
     }
 
     const emailLower = email.toLowerCase().trim();
+    const phoneVariants = Array.from(new Set([normalizedPhone, normalizedPhone.replace(/^\+/, ""), `+${normalizedPhone.replace(/^\+/, "")}`]));
 
-    // Duplicate check (case-insensitive for email via lower, phone via normalized)
+    // Duplicate check (case-insensitive for email via lower, phone via normalized variants)
     const existing = await prisma.user.findFirst({
-      where: { OR: [{ email: emailLower }, { phoneNumber: normalizedPhone }] },
+      where: { OR: [{ email: emailLower }, { phoneNumber: { in: phoneVariants } }] },
     });
     if (existing) {
       const isEmailDup = existing.email.toLowerCase() === emailLower;
@@ -48,7 +65,18 @@ export async function POST(req: NextRequest) {
     let user;
     try {
       user = await prisma.user.create({
-        data: { firstName, lastName, email: emailLower, phoneNumber: normalizedPhone, passwordHash, role: "USER" },
+        data: {
+          firstName,
+          lastName,
+          email: emailLower,
+          phoneNumber: normalizedPhone,
+          passwordHash,
+          role: "USER",
+          countryCode: chosenConfig.countryCode,
+          currency: bodyCurrency || chosenConfig.currency,
+          timezone: bodyTimezone || chosenConfig.timezone,
+          countrySource,
+        },
       });
     } catch (e: any) {
       // Race condition: unique violation between findFirst and create
@@ -71,25 +99,29 @@ export async function POST(req: NextRequest) {
     } catch (e: any) {
       console.error("[register] setSessionCookie failed (SESSION_SECRET?):", e?.message?.slice(0, 300));
       // Still return success for the account, but indicate session issue — frontend will redirect to login
-      return NextResponse.json(
+      const res = NextResponse.json(
         {
           success: true,
           message: "Account created successfully. Please log in.",
-          user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role },
+          user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, countryCode: user.countryCode, currency: user.currency, timezone: user.timezone },
           warning: "SESSION_NOT_SET",
         },
         { status: 201 }
       );
+      res.cookies.set("sd_country", chosenConfig.countryCode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+      return res;
     }
 
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         success: true,
         message: "Account created successfully",
-        user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role },
+        user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, role: user.role, countryCode: user.countryCode, currency: user.currency, timezone: user.timezone },
       },
       { status: 201 }
     );
+    res.cookies.set("sd_country", chosenConfig.countryCode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    return res;
   } catch (e: any) {
     // Top-level: ensure JSON always, never empty body that causes frontend "Unexpected end of JSON input"
     console.error("[register] unhandled error:", e?.message?.slice(0, 800), e?.stack?.slice(0, 800));

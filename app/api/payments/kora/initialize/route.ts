@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { normalizeKePhone } from "@/lib/phone";
+import { normalizeInternationalPhone } from "@/lib/phone";
 import { koraInitializeCharge, generateReference, isKoraMock } from "@/lib/kora";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { initializePaymentSchema } from "@/lib/validation";
-import { getLocalizedPlanPrice, detectCountry } from "@/lib/currency.service";
-import { getCountryConfig } from "@/lib/country";
+import { getLocalizedPlanPrice } from "@/lib/currency.service";
+import { resolveRegionalContext } from "@/lib/geo/geo.service";
+import { getRegionalConfig } from "@/lib/geo/country-config";
 
 // Spec endpoint: POST /api/payments/kora/initialize
 // Reuses same logic as /api/payments/initialize (DB is source of truth for price)
@@ -21,11 +22,13 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const planId: string = body?.planId;
   const phoneRaw: string = body?.phoneNumber || body?.phone || "";
-  const parsed = initializePaymentSchema.safeParse({ planId, phoneNumber: phoneRaw });
+  const parsed = initializePaymentSchema.safeParse({
+    planId,
+    phoneNumber: phoneRaw,
+    countryCode: body?.countryCode,
+    paymentMethod: body?.paymentMethod,
+  });
   if (!parsed.success) return NextResponse.json({ success: false, error: parsed.error.errors[0]?.message, code: "VALIDATION_ERROR" }, { status: 400 });
-
-  const phone = normalizeKePhone(phoneRaw);
-  if (!phone) return NextResponse.json({ success: false, error: "Invalid Kenyan phone number", code: "INVALID_PHONE" }, { status: 400 });
 
   let plan: any = null;
   try {
@@ -41,17 +44,56 @@ export async function POST(req: NextRequest) {
   } catch {}
   if (!user) return NextResponse.json({ success: false, error: "User not found", code: "NOT_FOUND" }, { status: 404 });
 
-  // M6 multi-currency: determine country → localized price
-  const countryCode = (body?.countryCode as string) || (req.cookies.get("sd_country")?.value) || (await detectCountry({ headers: req.headers, cookies: req.cookies } as any));
-  const cfg = getCountryConfig(countryCode);
-  if (cfg && !(cfg.koraChannels || []).length) {
-    return NextResponse.json({ success: false, error: `Currency ${cfg.currency} not supported by Kora`, code: "UNSUPPORTED_CURRENCY" }, { status: 400 });
+  // Server-authoritative country & payment configuration validation
+  const geo = await resolveRegionalContext({
+    headers: req.headers as any,
+    cookies: req.cookies as any,
+    ip,
+    userCountry: user.countryCode || null,
+    userCountrySource: user.countrySource || null,
+  });
+  const requestedCode = parsed.data.countryCode;
+  const cfg = (requestedCode ? getRegionalConfig(requestedCode) : null) || geo.regional;
+  if (!cfg) {
+    return NextResponse.json({ success: false, error: "Unsupported country", code: "UNSUPPORTED_COUNTRY" }, { status: 400 });
   }
-  const localized = await getLocalizedPlanPrice({ id: plan.id, price: plan.price.toString(), currency: (plan as any).currency || "KES" }, cfg ? cfg.code : countryCode);
+
+  // Validate against DB CountryCurrency.isEnabled
+  const dbCountry = await prisma.countryCurrency.findUnique({ where: { countryCode: cfg.countryCode } }).catch(() => null);
+  if (!cfg.isPaymentSupported || !cfg.paymentMethods.length || (dbCountry && !dbCountry.isEnabled)) {
+    return NextResponse.json({ success: false, error: `Payments are not enabled for ${cfg.country} (${cfg.currency})`, code: "UNSUPPORTED_COUNTRY" }, { status: 400 });
+  }
+
+  // Validate Kora payment channel
+  const chosenMethod = (parsed.data.paymentMethod || cfg.paymentMethods[0]).toLowerCase();
+  if (!cfg.paymentMethods.includes(chosenMethod)) {
+    return NextResponse.json({ success: false, error: `Payment method ${chosenMethod} is not supported in ${cfg.country}`, code: "UNSUPPORTED_PAYMENT_METHOD" }, { status: 400 });
+  }
+
+  const phone = normalizeInternationalPhone(phoneRaw, cfg.countryCode);
+  if (!phone) return NextResponse.json({ success: false, error: `Invalid phone number for ${cfg.country}`, code: "INVALID_PHONE" }, { status: 400 });
+
+  const localized = await getLocalizedPlanPrice({ id: plan.id, price: plan.price.toString(), currency: (plan as any).currency || "KES" }, cfg.countryCode);
   const amountStr = localized.amount.toString();
   const currency = localized.currency;
   const pricingSource = localized.source;
   const exchangeRate = localized.rate?.toString() || null;
+
+  // M8: If user changed country during checkout, safely cancel any older pending/initiated attempt for this plan in a different country/currency
+  try {
+    await prisma.payment.updateMany({
+      where: {
+        userId: user.id,
+        planId: plan.id,
+        status: { in: ["INITIATED", "PENDING"] },
+        OR: [
+          { countryCode: { not: cfg.countryCode } },
+          { currency: { not: currency } },
+        ],
+      },
+      data: { status: "CANCELLED" },
+    });
+  } catch {}
 
   const reference = generateReference();
 
@@ -66,8 +108,8 @@ export async function POST(req: NextRequest) {
         currency,
         phoneNumber: phone,
         status: "INITIATED",
-        paymentMethod: "MOBILE_MONEY",
-        countryCode: cfg ? cfg.code : countryCode,
+        paymentMethod: chosenMethod.toUpperCase(),
+        countryCode: cfg.countryCode,
         originalAmount: plan.price as any,
         originalCurrency: (plan as any).currency || "KES",
         exchangeRate: exchangeRate as any,
@@ -89,6 +131,7 @@ export async function POST(req: NextRequest) {
     phoneNumber: phone,
     email: user.email,
     narration: `ScoreDash ${plan.name}`,
+    paymentMethod: chosenMethod,
   });
 
   if (!kora.ok) {
@@ -125,5 +168,7 @@ export async function POST(req: NextRequest) {
     checkoutUrl: updated?.checkoutUrl || kora.checkoutUrl,
     amount: amountStr,
     currency,
+    countryCode: cfg.countryCode,
+    paymentMethod: chosenMethod,
   });
 }

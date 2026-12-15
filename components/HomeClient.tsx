@@ -5,6 +5,7 @@ import PredictionCard, { MatchCardData } from "./PredictionCard";
 import SubscriptionPackages, { Plan } from "./SubscriptionPackages";
 import TestimonialsCarousel from "./TestimonialsCarousel";
 import WinningHistory from "./WinningHistory";
+import { useRegional } from "@/lib/geo/regional-context";
 
 export default function HomeClient({
   initialDates,
@@ -23,6 +24,7 @@ export default function HomeClient({
   winning: any[];
   isVip: boolean;
 }) {
+  const { timezone } = useRegional();
   const [active, setActive] = useState(initialActive);
   const [matches, setMatches] = useState(initialMatches);
   const [loading, setLoading] = useState(false);
@@ -50,7 +52,7 @@ export default function HomeClient({
       <div className="mt-6">
         <div className="flex items-center justify-between">
           <h2 className="font-bold">Match Dates</h2>
-          <span className="text-xs text-sd-muted">Africa/Nairobi</span>
+          <span className="text-xs text-sd-muted">{timezone}</span>
         </div>
         <div className="mt-3">
           <DateSelector dates={initialDates} active={active} onSelect={selectDate} />

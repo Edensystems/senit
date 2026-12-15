@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie, verifyPassword } from "@/lib/auth";
-import { normalizeKePhone } from "@/lib/phone";
+import { normalizeInternationalPhone } from "@/lib/phone";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { resolveRegionalContext } from "@/lib/geo/geo.service";
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,11 +30,13 @@ export async function POST(req: NextRequest) {
         const emailLower = rawIdentifier.toLowerCase().trim();
         user = await prisma.user.findUnique({ where: { email: emailLower } });
       } else {
-        const normalized = normalizeKePhone(rawIdentifier);
+        const geo = await resolveRegionalContext({ headers: req.headers as any, cookies: req.cookies as any, ip });
+        const normalized = normalizeInternationalPhone(rawIdentifier, geo.regional.countryCode);
         if (!normalized) {
           return NextResponse.json({ success: false, error: "Invalid email or password", message: "Invalid email or password", code: "INVALID_CREDENTIALS" }, { status: 401 });
         }
-        user = await prisma.user.findUnique({ where: { phoneNumber: normalized } });
+        const variants = Array.from(new Set([normalized, normalized.replace(/^\+/, ""), `+${normalized.replace(/^\+/, "")}`]));
+        user = await prisma.user.findFirst({ where: { phoneNumber: { in: variants } } });
       }
     } catch (e: any) {
       console.error("[login] prisma findUnique failed:", e?.code, e?.message?.slice(0, 500));
@@ -66,11 +69,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Login succeeded but session could not be created. Please try again.", code: "SESSION_ERROR" }, { status: 500 });
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       message: "Logged in successfully",
-      user: { id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, phoneNumber: user.phoneNumber, role: user.role },
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+        countryCode: user.countryCode,
+        currency: user.currency,
+        timezone: user.timezone,
+        countrySource: user.countrySource,
+      },
     });
+    // Preserve existing explicit sd_country cookie if set, otherwise load user's saved country preference
+    if (!req.cookies.get("sd_country")?.value && user.countryCode) {
+      res.cookies.set("sd_country", user.countryCode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+    }
+    return res;
   } catch (e: any) {
     console.error("[login] unhandled error:", e?.message?.slice(0, 800), e?.stack?.slice(0, 800));
     const isUnavailable = e?.code === "P1001" || String(e?.message || "").includes("Can't reach database");

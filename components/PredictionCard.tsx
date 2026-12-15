@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatOdds } from "@/lib/utils";
+import { useRegional } from "@/lib/geo/regional-context";
 
 export type MatchCardData = {
   id: string;
@@ -7,6 +8,7 @@ export type MatchCardData = {
   awayTeam: string;
   leagueName?: string | null;
   kickoffTime?: string | null;
+  matchDate?: string | null;
   prediction?: string | null;
   odds: any;
   matchType: "FREE" | "PAID";
@@ -17,9 +19,23 @@ export type MatchCardData = {
 };
 
 export default function PredictionCard({ m }: { m: MatchCardData }) {
+  const { timezone, regional } = useRegional();
   const locked = m.isLocked;
   const statusColor =
     m.resultStatus === "WON" ? "bg-emerald-500 text-white" : m.resultStatus === "LOST" ? "bg-red-500 text-white" : m.resultStatus === "VOID" ? "bg-zinc-500 text-white" : "bg-sd-card border border-sd-border text-sd-muted";
+
+  // Build UTC time from matchDate + kickoffTime, display in visitor timezone
+  let kickoffDisplay = "—";
+  if (m.kickoffTime) {
+    try {
+      const datePart = (m as any).matchDate ? new Date((m as any).matchDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const [h, min] = m.kickoffTime.split(":").map(Number);
+      const utc = new Date(`${datePart}T${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:00Z`);
+      kickoffDisplay = utc.toLocaleTimeString(regional.currencyLocale, { timeZone: timezone, hour: "2-digit", minute: "2-digit" }) + ` ${timezone.split("/").pop()}`;
+    } catch {
+      kickoffDisplay = `${m.kickoffTime} ${timezone.split("/").pop()}`;
+    }
+  }
 
   return (
     <div className="rounded-2xl bg-sd-card border border-sd-border p-4 shadow-card">
@@ -31,7 +47,7 @@ export default function PredictionCard({ m }: { m: MatchCardData }) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold leading-tight truncate">{m.homeTeam} <span className="text-sd-muted font-normal">vs</span> {m.awayTeam}</div>
-          <div className="text-xs text-sd-muted mt-1">{m.kickoffTime ? `${m.kickoffTime} EAT` : "—"}</div>
+          <div className="text-xs text-sd-muted mt-1">{kickoffDisplay}</div>
         </div>
         <div className="shrink-0 text-right">
           <div className="text-xs text-sd-muted">Odds</div>

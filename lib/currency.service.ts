@@ -6,6 +6,7 @@ export type PricingSource = "manual" | "converted" | "fallback";
 
 const RATE_TTL_MS = Number(process.env.EXCHANGE_RATE_TTL_MS || 1000 * 60 * 60 * 6); // 6h
 const rateCache = new Map<string, { rate: Decimal; at: number }>();
+const ratePending = new Map<string, Promise<{ rate: Decimal; provider: string; retrievedAt: Date } | null>>();
 
 export function getCountryCurrency(code: string) {
   return getCountryConfig(code)?.currency || DEFAULT_COUNTRY.currency;
@@ -21,38 +22,44 @@ export async function getExchangeRate(base: string, target: string): Promise<{ r
   if (cached && Date.now() - cached.at < RATE_TTL_MS) {
     return { rate: cached.rate, provider: "cache", retrievedAt: new Date(cached.at) };
   }
-  // Try DB latest valid
-  try {
-    const row: any = await prisma.exchangeRate.findFirst({
-      where: { baseCurrency: base, targetCurrency: target, expiresAt: { gt: new Date() } },
-      orderBy: { retrievedAt: "desc" },
-    });
-    if (row) {
-      const rate = new Decimal(row.rate.toString());
-      rateCache.set(key, { rate, at: row.retrievedAt.getTime() });
-      return { rate, provider: row.provider, retrievedAt: row.retrievedAt };
-    }
-  } catch {}
-  // Fetch from provider (Kora or exchangerate)
-  const fetched = await fetchKoraOrFallbackRate(base, target);
-  if (fetched) {
-    rateCache.set(key, { rate: fetched.rate, at: fetched.retrievedAt.getTime() });
-    // persist for future
+  if (ratePending.has(key)) return ratePending.get(key)!;
+  const p = (async () => {
     try {
-      await prisma.exchangeRate.create({
-        data: {
-          baseCurrency: base,
-          targetCurrency: target,
-          rate: fetched.rate.toString() as any,
-          provider: fetched.provider,
-          retrievedAt: fetched.retrievedAt,
-          expiresAt: new Date(Date.now() + RATE_TTL_MS),
-        },
+      const row: any = await prisma.exchangeRate.findFirst({
+        where: { baseCurrency: base, targetCurrency: target, expiresAt: { gt: new Date() } },
+        orderBy: { retrievedAt: "desc" },
       });
+      if (row) {
+        const rate = new Decimal(row.rate.toString());
+        rateCache.set(key, { rate, at: row.retrievedAt.getTime() });
+        return { rate, provider: row.provider, retrievedAt: row.retrievedAt };
+      }
     } catch {}
-    return fetched;
+    const fetched = await fetchKoraOrFallbackRate(base, target);
+    if (fetched) {
+      rateCache.set(key, { rate: fetched.rate, at: fetched.retrievedAt.getTime() });
+      try {
+        await prisma.exchangeRate.create({
+          data: {
+            baseCurrency: base,
+            targetCurrency: target,
+            rate: fetched.rate.toString() as any,
+            provider: fetched.provider,
+            retrievedAt: fetched.retrievedAt,
+            expiresAt: new Date(Date.now() + RATE_TTL_MS),
+          },
+        });
+      } catch {}
+      return fetched;
+    }
+    return null;
+  })();
+  ratePending.set(key, p);
+  try {
+    return await p;
+  } finally {
+    ratePending.delete(key);
   }
-  return null;
 }
 
 async function fetchKoraOrFallbackRate(base: string, target: string): Promise<{ rate: Decimal; provider: string; retrievedAt: Date } | null> {

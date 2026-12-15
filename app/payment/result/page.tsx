@@ -2,10 +2,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { useRegional } from "@/lib/geo/regional-context";
 
 export default function PaymentResultPage() {
   const sp = useSearchParams();
   const router = useRouter();
+  const { formatCurrency, formatDateTime, timezone } = useRegional();
   const ref = sp.get("ref");
   const [status, setStatus] = useState<string>("PENDING");
   const [detail, setDetail] = useState<any>(null);
@@ -49,8 +51,16 @@ export default function PaymentResultPage() {
             <div className="text-4xl">✓</div>
             <div className="font-black mt-2 text-emerald-400">Payment successful</div>
             <p className="text-sm text-sd-muted mt-1">VIP activated. Your predictions are now unlocked.</p>
+            {detail?.payment && (
+              <div className="mt-4 rounded-xl bg-sd-bg border border-sd-border p-3 text-xs text-left space-y-1">
+                <div className="flex justify-between"><span className="text-sd-muted">Amount paid:</span> <span className="font-bold text-white">{formatCurrency(detail.payment.amount, detail.payment.currency)} ({detail.payment.currency})</span></div>
+                {detail.payment.countryCode && <div className="flex justify-between"><span className="text-sd-muted">Country:</span> <span>{detail.payment.countryCode}</span></div>}
+                {detail.payment.paymentMethod && <div className="flex justify-between"><span className="text-sd-muted">Method:</span> <span>{detail.payment.paymentMethod}</span></div>}
+                {detail.payment.paidAt && <div className="flex justify-between"><span className="text-sd-muted">Paid at:</span> <span>{formatDateTime(detail.payment.paidAt)} ({timezone})</span></div>}
+              </div>
+            )}
             <Link href="/" className="mt-4 inline-block bg-sd-green text-sd-bg font-bold px-6 py-2 rounded-full">View predictions</Link>
-            {detail?.subscription && <div className="text-xs text-sd-muted mt-2">Expires: {new Date(detail.subscription.expiresAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}</div>}
+            {detail?.subscription && <div className="text-xs text-sd-muted mt-2">Expires: {formatDateTime(detail.subscription.expiresAt)} ({timezone})</div>}
           </>
         ) : isFailed ? (
           <>

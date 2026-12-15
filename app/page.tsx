@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { canViewPaidPrediction } from "@/lib/subscription";
-import { nairobiDateRange, nairobiTodayISO } from "@/lib/utils";
+import { dateRangeInTimezone, todayISOInTimezone } from "@/lib/utils";
 import HomeClient from "@/components/HomeClient";
+import { cookies, headers } from "next/headers";
+import { resolveRegionalContext } from "@/lib/geo/geo.service";
+import { getLocalizedPlanPrice } from "@/lib/currency.service";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +22,7 @@ async function getMatchesForDate(dateISO: string, hasVip: boolean) {
         homeTeam: m.homeTeam,
         awayTeam: m.awayTeam,
         leagueName: m.leagueName,
+        matchDate: m.matchDate.toISOString(),
         kickoffTime: m.kickoffTime,
         odds: m.odds.toString(),
         matchType: m.matchType as any,
@@ -35,25 +39,34 @@ async function getMatchesForDate(dateISO: string, hasVip: boolean) {
   }
 }
 
-async function getPlansSafe() {
+async function getPlansSafe(countryCode: string, symbol: string) {
   try {
     const plans = await prisma.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { displayOrder: "asc" } });
-    return plans.map((p: any) => ({
-      id: p.id,
-      name: p.name,
-      code: p.code,
-      description: p.description,
-      price: p.price.toString(),
-      currency: p.currency,
-      durationHours: p.durationHours,
-      durationValue: p.durationValue,
-      durationUnit: p.durationUnit,
-      benefits: p.benefits as any,
-      badge: p.badge,
-      isPopular: p.isPopular,
-      displayOrder: p.displayOrder,
-      isActive: p.isActive,
-    }));
+    return await Promise.all(
+      plans.map(async (p: any) => {
+        const loc = await getLocalizedPlanPrice({ id: p.id, price: p.price.toString(), currency: p.currency || "KES" }, countryCode);
+        return {
+          id: p.id,
+          name: p.name,
+          code: p.code,
+          description: p.description,
+          price: p.price.toString(),
+          currency: p.currency,
+          localizedPrice: loc.amount.toString(),
+          localizedCurrency: loc.currency,
+          localizedSymbol: symbol,
+          pricingSource: loc.source,
+          durationHours: p.durationHours,
+          durationValue: p.durationValue,
+          durationUnit: p.durationUnit,
+          benefits: p.benefits as any,
+          badge: p.badge,
+          isPopular: p.isPopular,
+          displayOrder: p.displayOrder,
+          isActive: p.isActive,
+        };
+      })
+    );
   } catch (e: any) {
     console.warn("[page] getPlans DB unavailable:", e?.message?.slice(0, 300));
     return [];
@@ -96,20 +109,37 @@ async function getWinningSafe(hasVip: boolean) {
 export default async function HomePage() {
   let session: Awaited<ReturnType<typeof getSession>> = null;
   let hasVip = false;
+  let userCountry: string | null = null;
+  let userCountrySource: string | null = null;
   try {
     session = await getSession();
     hasVip = await canViewPaidPrediction(session?.userId || null, (session as any)?.role || null);
+    if (session) {
+      const u = await prisma.user.findUnique({ where: { id: session.userId }, select: { countryCode: true, countrySource: true } });
+      userCountry = u?.countryCode || null;
+      userCountrySource = u?.countrySource || null;
+    }
   } catch (e: any) {
     console.warn("[page] session/vip DB error:", e?.message?.slice(0, 300));
   }
 
-  const dates = nairobiDateRange(5);
-  const active = nairobiTodayISO();
+  const h = headers();
+  const c = cookies();
+  const { regional } = await resolveRegionalContext({
+    headers: h as any,
+    cookies: c as any,
+    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+    userCountry,
+    userCountrySource,
+  });
+
+  const dates = dateRangeInTimezone(5, regional.timezone);
+  const active = todayISOInTimezone(regional.timezone);
 
   // Run DB fetches in parallel but with individual fallbacks
   const [matches, plansPlain, testimonials, winning] = await Promise.all([
     getMatchesForDate(active, hasVip),
-    getPlansSafe(),
+    getPlansSafe(regional.countryCode, regional.currencySymbol),
     getTestimonialsSafe(),
     getWinningSafe(hasVip),
   ]);

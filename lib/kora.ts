@@ -18,6 +18,7 @@ export async function koraInitializeCharge(params: {
   phoneNumber: string;
   email: string;
   narration?: string;
+  paymentMethod?: string;
 }) {
   if (isKoraMock()) {
     return {
@@ -29,18 +30,26 @@ export async function koraInitializeCharge(params: {
   }
   const key = process.env.KORA_SECRET_KEY!;
   const base = koraBaseUrl();
-  const res = await fetch(`${base}/merchant/api/v1/charges/mobile-money`, {
+  const isMobileMoney = !params.paymentMethod || params.paymentMethod.toLowerCase() === "mobile_money";
+  const endpoint = isMobileMoney ? `${base}/merchant/api/v1/charges/mobile-money` : `${base}/merchant/api/v1/charges/initialize`;
+  const payload: Record<string, any> = {
+    reference: params.reference,
+    amount: params.amount,
+    currency: params.currency,
+    customer: { email: params.email, name: params.email },
+    narration: params.narration || `ScoreDash ${params.reference}`,
+    notification_url: `${appBaseUrl()}/api/payments/kora/webhook`,
+  };
+  if (isMobileMoney) {
+    payload.mobile_money = { number: params.phoneNumber };
+  } else {
+    payload.channels = [params.paymentMethod!.toLowerCase()];
+    payload.default_channel = params.paymentMethod!.toLowerCase();
+  }
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      reference: params.reference,
-      amount: params.amount,
-      currency: params.currency,
-      customer: { email: params.email, name: params.email },
-      mobile_money: { number: params.phoneNumber },
-      narration: params.narration || `ScoreDash ${params.reference}`,
-      notification_url: `${appBaseUrl()}/api/payments/kora/webhook`,
-    }),
+    body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.status === false) {

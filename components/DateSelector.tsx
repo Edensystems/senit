@@ -1,7 +1,9 @@
 "use client";
-import { formatNairobiDayLabel } from "@/lib/utils";
+import { formatDayLabelInTimezone } from "@/lib/utils";
+import { useRegional } from "@/lib/geo/regional-context";
 
 export default function DateSelector({ dates, active, onSelect }: { dates: string[]; active: string; onSelect: (d: string) => void }) {
+  const { timezone, currencyLocale } = useRegional();
   return (
     <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2 -mx-1 px-1">
       {dates.map((d) => {
@@ -14,8 +16,8 @@ export default function DateSelector({ dates, active, onSelect }: { dates: strin
               isActive ? "bg-sd-green text-sd-bg border-sd-green shadow" : "bg-sd-card text-white border-sd-border hover:bg-sd-cardHover"
             }`}
           >
-            <span className="block text-xs opacity-80">{formatNairobiDayLabel(d)}</span>
-            <span className="block">{new Date(d + "T12:00:00").toLocaleDateString("en-KE", { day: "2-digit", month: "short" })}</span>
+            <span className="block text-xs opacity-80">{formatDayLabelInTimezone(d, timezone, currencyLocale)}</span>
+            <span className="block">{new Date(d + "T12:00:00Z").toLocaleDateString(currencyLocale, { timeZone: timezone, day: "2-digit", month: "short" })}</span>
           </button>
         );
       })}

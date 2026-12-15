@@ -4,6 +4,9 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { getSession } from "@/lib/auth";
 import { isVipActive } from "@/lib/subscription";
+import { RegionalProvider } from "@/lib/geo/regional-context";
+import { cookies, headers } from "next/headers";
+import { resolveRegionalContext } from "@/lib/geo/geo.service";
 
 export const metadata: Metadata = {
   title: "ScoreDash — Football Predictions | VIP Tips",
@@ -26,12 +29,40 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     vip = null;
   }
 
+  let initialRegional: Awaited<ReturnType<typeof resolveRegionalContext>>["regional"] | undefined = undefined;
+  let initialSource: Awaited<ReturnType<typeof resolveRegionalContext>>["source"] | undefined = undefined;
+  try {
+    const h = headers();
+    const c = cookies();
+    let userCountry: string | null = null;
+    let userCountrySource: string | null = null;
+    if (session) {
+      try {
+        const { prisma } = await import("@/lib/prisma");
+        const u = await prisma.user.findUnique({ where: { id: session.userId }, select: { countryCode: true, countrySource: true } });
+        userCountry = u?.countryCode || null;
+        userCountrySource = u?.countrySource || null;
+      } catch {}
+    }
+    const ctx = await resolveRegionalContext({
+      headers: h as any,
+      cookies: c as any,
+      ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+      userCountry,
+      userCountrySource,
+    });
+    initialRegional = ctx.regional;
+    initialSource = ctx.source;
+  } catch {}
+
   return (
     <html lang="en">
       <body className="min-h-screen flex flex-col">
-        <Navbar session={session} vip={vip} />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <RegionalProvider initialRegional={initialRegional} initialSource={initialSource}>
+          <Navbar session={session} vip={vip} />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </RegionalProvider>
       </body>
     </html>
   );

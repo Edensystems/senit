@@ -6,6 +6,9 @@ export const registerSchema = z.object({
   email: z.string().trim().email().max(255).transform((v) => v.toLowerCase().trim()),
   phoneNumber: z.string().trim().min(7).max(20),
   password: z.string().min(8).max(128),
+  countryCode: z.string().trim().length(2).optional().transform((v) => (v ? v.toUpperCase() : v)),
+  currency: z.string().trim().length(3).optional().transform((v) => (v ? v.toUpperCase() : v)),
+  timezone: z.string().trim().max(64).optional(),
 });
 
 export const loginSchema = z.object({
@@ -76,4 +79,6 @@ export const testimonialSchema = z.object({
 export const initializePaymentSchema = z.object({
   planId: z.string().uuid(),
   phoneNumber: z.string().trim().min(7).max(20),
+  countryCode: z.string().trim().length(2).optional().transform((v) => (v ? v.toUpperCase() : v)),
+  paymentMethod: z.string().trim().max(32).optional(),
 });

@@ -1,1337 +1,618 @@
-# SYSTEM PROMPT: SCOREDASH — FULL-STACK FOOTBALL PREDICTION SUBSCRIPTION PLATFORM
+# MANDATORY ARCHITECTURAL UPGRADE: SCOREDASH GLOBAL GEOLOCATION AND SITE-WIDE REGIONALIZATION
 
-## 1. ROLE AND MISSION
+## OBJECTIVE
 
-Act as a Senior Full-Stack Software Architect, UI/UX Designer, Database Engineer, Payment Integration Specialist, and QA Engineer.
+Upgrade ScoreDash so that country detection and regional configuration happen automatically whenever a visitor loads the website.
 
-Your responsibility is to reconstruct and build ScoreDash as a complete, production-ready football prediction subscription platform.
+Geolocation must be a foundational application service available to the entire application.
 
-**Reference application:** https://scoredash.onrender.com/
+This is NOT a pricing-page-only feature.
 
-**Product name:** ScoreDash
+Every component, page, form, API and business function that depends on the user's country, currency, timezone, phone format or available payment methods must use the centralized regional configuration.
 
-**Product definition:**
+The system must automatically identify the visitor's country and apply the appropriate regional settings without requiring manual configuration.
 
-ScoreDash is a web application that sells football match predictions to the public. An administrator manually publishes daily football predictions through an admin dashboard. Visitors can view free predictions, while paid predictions are accessible to users with an active subscription.
-
-Users register, log in, purchase subscription packages using Kora Payment Gateway, and gain access to all available paid predictions for the duration of their subscription.
-
-The platform operates primarily in Kenya.
-
-**Primary currency:** Kenyan Shilling (KES/KSH).
-
-**Primary timezone:** Africa/Nairobi.
-
-The objective is to reproduce the reference application's visual experience while implementing the complete business logic and an independently deployable application.
-
-This is not merely a UI redesign. Build the entire working product, including frontend, backend, database, authentication, subscription management, payment processing, and administration.
-
----
-
-# 2. REFERENCE DESIGN AND VISUAL DIRECTION
-
-Use the two supplied screenshots as primary visual references.
-
-Also inspect the original ScoreDash website to discover additional pages, interactions, and functionality.
-
-### Design characteristics
-
-The application should have a professional football analytics and prediction aesthetic.
-
-**Color direction:**
-- Main background: dark navy/near-black.
-- Cards: slightly lighter dark surfaces.
-- Primary accent: vibrant emerald green.
-- Secondary accent: gold/yellow for odds and prediction highlights.
-- Primary text: white.
-- Secondary text: muted grey.
-- Borders: subtle dark grey.
-
-**UI characteristics:**
-- Rounded cards and buttons.
-- Subtle borders and shadows.
-- Modern typography.
-- Clean spacing.
-- Attractive green subscription buttons.
-- Compact prediction cards.
-- Clear distinction between free and VIP predictions.
-- Professional icons and visual indicators.
-
-Use the screenshots as visual guidance, not as permission to reproduce the browser chrome or phone navigation bars.
-
-### Responsive requirements
-
-Build mobile-first, then optimize for tablet and desktop.
-
-On mobile:
-- Keep navigation compact.
-- Use a responsive header with logo, theme control, and hamburger menu where appropriate.
-- Make date tabs horizontally scrollable.
-- Display prediction cards in a single column.
-- Ensure subscription packages are easy to select.
-- Make payment inputs and buttons touch-friendly.
-
-On desktop:
-- Use available screen space efficiently.
-- Maintain a clear content hierarchy.
-- Use a balanced layout without excessively stretching cards.
-- Provide appropriate navigation and content spacing.
-
----
-
-# 3. APPLICATION ARCHITECTURE
-
-Build the application using a clean, modular architecture.
-
-Separate the following layers:
-
-1. Frontend presentation.
-2. Authentication and authorization.
-3. Business logic.
-4. Database access.
-5. Subscription management.
-6. Payment integration.
-7. Admin management.
-8. Data validation and security.
-
-Inspect the existing repository before selecting or changing the technology stack.
-
-Preserve existing working technologies where practical.
-
-If the repository is empty, propose a modern, maintainable stack.
-
-Suggested architecture:
-
-- Frontend: Next.js with TypeScript.
-- Styling: Tailwind CSS.
-- UI components: reusable component architecture.
-- Backend: Next.js server-side routes or a dedicated API service.
-- Database: PostgreSQL.
-- ORM: Prisma.
-- Authentication: secure session-based authentication.
-- Payment gateway: Kora.
-- Testing: Vitest and Playwright.
-
-These are architectural recommendations, not permission to replace an existing suitable stack unnecessarily.
-
----
-
-# 4. USER ROLES
-
-Implement two primary roles.
-
-### A. Public user
-
-A public visitor can:
-
-- Access the homepage.
-- View available dates.
-- View free predictions.
-- See locked VIP predictions.
-- Read testimonials.
-- View winning history.
-- View subscription packages.
-- Register and log in.
-- Purchase subscriptions.
-
-### B. Administrator
-
-An administrator can:
-
-- Log in to a protected admin dashboard.
-- Create football predictions.
-- Edit predictions.
-- Publish and unpublish predictions.
-- Delete predictions.
-- Set predictions as free or paid.
-- Update match results.
-- Manage subscription packages and prices.
-- View registered users.
-- View payments and payment statuses.
-- View active and expired subscriptions.
-- Manage testimonials.
-- View dashboard statistics.
-
-Administrator permissions must be enforced on the server.
-
-Never rely on hiding admin buttons in the frontend as an authorization mechanism.
-
----
-
-# 5. DATABASE DESIGN AND RELATIONSHIPS
-
-Design a normalized relational database.
-
-The following tables represent the minimum required data model.
-
-## 5.1 USERS TABLE
-
-Stores registered users and administrators.
-
-Fields:
-
-- id: UUID, primary key.
-- first_name.
-- last_name.
-- email: unique, where collected.
-- phone_number.
-- password_hash.
-- role: USER or ADMIN.
-- is_active.
-- created_at.
-- updated_at.
-
-Requirements:
-
-- Users can register and log in.
-- Passwords must be securely hashed.
-- Prevent duplicate accounts using the applicable unique identifiers.
-- Support secure logout.
-- Support password reset.
-- Restrict administrator functionality to authorized accounts.
-
-## 5.2 MATCHES TABLE
-
-Stores football matches and their manually entered predictions.
-
-Fields:
-
-- id: UUID, primary key.
-- home_team.
-- away_team.
-- league_name.
-- match_date.
-- kickoff_time.
-- prediction.
-- odds.
-- match_type: FREE or PAID.
-- result_status: PENDING, WON, LOST, VOID.
-- home_team_score.
-- away_team_score.
-- actual_result.
-- is_published.
-- created_by: administrator foreign key.
-- created_at.
-- updated_at.
-
-### Business rules
-
-All match information is entered manually by the administrator.
-
-The administrator controls:
-
-1. Playing teams.
-2. Prediction outcome.
-3. Odds.
-4. Match date and kickoff time.
-5. Whether the prediction is free or paid.
-6. Final match result.
-7. Publication status.
-
-Examples of predictions:
-
-- GG (Both Teams to Score).
-- W1 (Home Team Win).
-- W2 (Away Team Win).
-- Over 2.5.
-- Under 2.5.
-- Double Chance.
-- Other manually specified prediction markets.
-
-Do not restrict predictions to these examples. Allow administrators to enter custom prediction descriptions.
-
-Odds must be stored using an appropriate decimal type, not floating-point arithmetic.
-
-### Match retention
-
-The homepage must show:
-
-- Today's matches.
-- Matches from the previous five days.
-
-Keep the five-day result history available for the winning history section.
-
-Do not accidentally delete future scheduled matches.
-
-Implement an explicit retention policy for older historical records. Prefer archiving older results rather than permanently deleting them if long-term reporting may be needed.
-
-### Match visibility
-
-FREE:
-- Visible to everyone.
-- Does not require login or subscription.
-
-PAID:
-- Prediction details are visible only to users with an active subscription.
-- Non-subscribers see a locked prediction card with a subscription prompt.
-
-Public match listings must never expose hidden paid prediction values or sensitive fields through API responses.
-
-## 5.3 SUBSCRIPTION_PLANS TABLE
-
-Stores the available subscription packages.
-
-Create three initial plans.
-
-| Plan | Duration | Default price |
-|---|---:|---:|
-| Silver | 24 hours | KSH 200 |
-| Gold | 7 days | KSH 700 |
-| Platinum | 30 days | KSH 2,000 |
-
-Fields:
-
-- id: UUID.
-- name.
-- description.
-- price.
-- duration_hours.
-- is_active.
-- display_order.
-- created_at.
-- updated_at.
-
-### Subscription rules
-
-The initial prices and durations are defaults.
-
-The administrator must be able to change package prices through the admin dashboard.
-
-The administrator can activate or deactivate packages.
-
-Duration and pricing must be configurable, but only authorized administrators can modify them.
-
-A user purchasing a package receives access to all published paid predictions while the subscription remains active.
-
-The user does not purchase individual predictions.
-
-The subscription applies to the entire platform, not just one match or one date.
-
-## 5.4 SUBSCRIPTIONS TABLE
-
-Stores each user's subscription history.
-
-Fields:
-
-- id: UUID.
-- user_id: foreign key to users.
-- plan_id: foreign key to subscription_plans.
-- payment_id: foreign key to payments.
-- starts_at.
-- expires_at.
-- status: PENDING, ACTIVE, EXPIRED, CANCELLED.
-- created_at.
-- updated_at.
-
-### Subscription activation logic
-
-A subscription becomes ACTIVE only after successful server-side verification of payment.
-
-Calculate:
-
-expires_at = starts_at + purchased_duration.
-
-Use the duration associated with the purchased plan at checkout.
-
-Preserve the purchased price and duration in the transaction record so that future administrator price changes do not alter historical purchases.
-
-For a user who purchases another subscription while one is active, implement a clearly defined renewal policy.
-
-Recommended default:
-- Extend access from the existing expiry time when the current subscription is still active.
-- Start a new subscription from the successful payment time when the previous subscription has expired.
-
-Avoid overlapping subscriptions that produce inconsistent access periods.
-
-## 5.5 PAYMENTS TABLE
-
-Stores all Kora payment transactions.
-
-Fields:
-
-- id: UUID.
-- user_id: foreign key.
-- plan_id: foreign key.
-- subscription_id: nullable foreign key.
-- provider: KORA.
-- reference: unique internal transaction reference.
-- provider_reference.
-- amount.
-- currency.
-- payment_method.
-- phone_number.
-- status: INITIATED, PENDING, SUCCESSFUL, FAILED, CANCELLED, REFUNDED.
-- checkout_url, if applicable.
-- provider_response, safely stored.
-- verified_at.
-- created_at.
-- updated_at.
-
-### Payment requirements
-
-Every payment attempt must have a unique reference.
-
-Store transaction amounts and currency.
-
-Do not activate a subscription based only on a frontend redirect or success message.
-
-Verify payment status on the server using Kora's supported verification mechanisms.
-
-Prevent duplicate payment processing.
-
-Maintain an auditable payment history.
-
-## 5.6 TESTIMONIALS TABLE
-
-Fields:
-
-- id.
-- user_name.
-- testimonial.
-- rating.
-- is_published.
-- display_order.
-- created_at.
-
-Testimonials should be manageable through the admin dashboard.
-
-Only approved testimonials should appear publicly.
-
-## 5.7 DATABASE RELATIONSHIPS
-
-Implement these relationships:
-
-- One user can have many subscriptions.
-- One user can have many payments.
-- One subscription plan can have many subscriptions.
-- One subscription plan can have many payments.
-- One payment can activate a subscription.
-- One administrator can create many matches.
-- One administrator can update many matches.
-- Testimonials are independently managed by administrators.
-
-Add foreign keys, indexes, unique constraints, and appropriate cascading behavior.
-
-Important indexes:
-- matches.match_date.
-- matches.is_published.
-- matches.match_type.
-- subscriptions.user_id.
-- subscriptions.status.
-- subscriptions.expires_at.
-- payments.reference.
-- payments.user_id.
-
-Deliverable: `docs/DATABASE_SCHEMA.md`, including an ER diagram.
-
----
-
-# 6. HOMEPAGE — USER EXPERIENCE
-
-When a visitor opens ScoreDash, direct them to the homepage.
-
-The homepage should contain the following sections in this order.
-
-## 6.1 NAVIGATION BAR
-
-Include:
-
-- ScoreDash logo.
-- Home.
-- About.
-- Login or Logout.
-- Subscription/VIP entry point where appropriate.
-- Responsive mobile menu.
-- Optional theme toggle if supported.
-
-For logged-in users, show an account menu and subscription status.
-
-## 6.2 DATE SELECTOR
-
-Create horizontal date tabs.
-
-Display six dates:
-
-- Previous five days.
-- Current day.
-
-The current date must be selected by default.
-
-The active date should have a distinctive highlight consistent with the reference screenshot.
-
-Users can select another date to view its predictions.
-
-Dates should be generated dynamically, not hardcoded.
-
-Use Africa/Nairobi as the application timezone.
-
-Selecting a date must update the prediction list without unnecessarily reloading the entire page.
-
-## 6.3 MATCH PREDICTIONS SECTION
-
-This is the primary product section.
-
-Display the predictions associated with the selected date.
-
-### Display order
-
-1. Free predictions first.
-2. Paid predictions afterward.
-
-Each prediction card should show:
-
-- Home team.
-- Away team.
-- League, if available.
-- Match kickoff time.
-- Prediction odds.
-- Prediction selection.
-- Match status.
-
-For paid matches:
-
-**Without an active subscription:**
-
-Display a locked card.
-
-Example:
-
-"Join VIP To View"
-
-Show publicly safe information such as odds and kickoff time only if permitted by the product configuration.
-
-Never expose the protected prediction in HTML, API responses, or client-side application state.
-
-Include a clear CTA:
-
-"Unlock VIP Predictions"
-
-**With an active subscription:**
-
-Display the full prediction.
-
-### Match results
-
-When a match has finished and the administrator has updated the result, display:
-
-- Final score.
-- Prediction outcome.
-- WON or LOST status.
-
-Pending matches must remain clearly identified.
-
-Do not automatically declare a prediction WON or LOST based on assumptions.
-
-The administrator is responsible for updating results.
-
-## 6.4 SUBSCRIPTION PACKAGES SECTION
-
-Create a visually attractive subscription section.
-
-Display three packages:
-
-**SILVER**
-- 24 hours.
-- Default KSH 200.
-
-**GOLD**
-- 7 days.
-- Default KSH 700.
-
-**PLATINUM**
-- 30 days.
-- Default KSH 2,000.
-
-Display current prices retrieved from the database.
-
-Each package must have a CTA:
-
-"Subscribe Now"
-
-Clicking a package should direct the user to the payment flow.
-
-If a user is not logged in, request authentication before checkout and preserve the selected package.
-
-Highlight the recommended package without misleading the user.
-
-Do not hardcode package prices in the frontend.
-
-## 6.5 TESTIMONIALS SECTION
-
-Create a horizontal testimonial carousel.
-
-Features:
-
-- Horizontal scrolling.
-- Previous and next navigation.
-- Responsive cards.
-- User name.
-- Testimonial content.
-- Optional rating.
-
-Load published testimonials from the database.
-
-Do not fabricate real customer identities or claim unverified testimonials are genuine.
-
-## 6.6 WINNING HISTORY SECTION
-
-Create a section showing winning predictions grouped by date.
-
-Each entry should show:
-
-- Match teams.
-- Prediction.
-- Odds.
-- Final score.
-- WON status.
-- Match date.
-
-Only display predictions whose outcomes have been confirmed by the administrator.
-
-Support date-based filtering.
-
-Use the retained match history as the source of truth.
-
-Clearly distinguish historical results from upcoming predictions.
-
-## 6.7 FOOTER
-
-Include:
-
-- Logo.
-- About ScoreDash.
-- Contact information.
-- Terms and conditions.
-- Privacy policy.
-- Responsible betting disclaimer.
-- Subscription information.
-
----
-
-# 7. AUTHENTICATION SYSTEM
-
-Implement:
-
-- User registration.
-- User login.
-- Logout.
-- Password hashing.
-- Session management.
-- Protected user routes.
-- Protected admin routes.
-- Password recovery.
-
-Users must be able to access their account and view:
-
-- Current subscription.
-- Subscription expiry.
-- Payment history.
-- Account details.
-
-The frontend should clearly communicate whether a user has active VIP access.
-
-However, all access decisions must be independently verified on the backend.
-
----
-
-# 8. PAYMENT PAGE — KORA PAYMENT GATEWAY
-
-Implement Kora as the primary payment gateway.
-
-The payment experience should closely follow the first supplied screenshot.
-
-### Payment page layout
-
-Display:
-
-- ScoreDash branding.
-- "Select Subscription Package" heading.
-- Available payment method.
-- Silver, Gold, and Platinum package options.
-- Selected package price.
-- Phone number input.
-- Payment button.
-- Payment instructions.
-- Payment status feedback.
-
-Use an attractive green payment CTA.
-
-### Payment method
-
-Support mobile money payments through Kora where enabled and supported by the merchant account.
-
-The intended customer experience should prioritize Kenyan mobile money users, including M-Pesa and Airtel Money where supported by Kora.
-
-Verify actual supported payment channels, currencies, and checkout capabilities using the official Kora documentation and merchant configuration.
-
-Do not assume a payment channel is available without verification.
-
-### Phone number validation
-
-Accept valid Kenyan mobile numbers.
-
-Support formats such as:
-
-- 07XXXXXXXX.
-- 01XXXXXXXX.
-- 2547XXXXXXXX.
-- 2541XXXXXXXX.
-
-Normalize phone numbers to the format required by Kora before submission.
-
-Provide clear validation messages.
-
-### Payment flow
-
-Implement the following workflow:
-
-STEP 1:
-User selects a subscription package.
-
-STEP 2:
-If not authenticated, user logs in or registers.
-
-STEP 3:
-Display the selected package and price.
-
-STEP 4:
-User enters their mobile number.
-
-STEP 5:
-Backend validates the package, user, and amount.
-
-STEP 6:
-Create a payment record with status INITIATED or PENDING.
-
-STEP 7:
-Backend securely initializes a Kora checkout/payment request.
-
-STEP 8:
-Return the appropriate checkout instructions or redirect URL to the frontend.
-
-STEP 9:
-User completes payment through Kora's supported payment interface.
-
-STEP 10:
-Kora sends a payment notification/webhook.
-
-STEP 11:
-Backend verifies the notification using Kora's documented signature/authentication mechanism.
-
-STEP 12:
-Backend independently verifies the transaction status with Kora when supported.
-
-STEP 13:
-Check:
-- Transaction reference.
-- Amount.
-- Currency.
-- Merchant/account.
-- Payment status.
-- Transaction uniqueness.
-
-STEP 14:
-If payment is confirmed, activate the subscription.
-
-STEP 15:
-Calculate subscription expiry.
-
-STEP 16:
-Update payment and subscription records transactionally.
-
-STEP 17:
-Display successful payment confirmation.
-
-STEP 18:
-Redirect the user to the predictions page with VIP access.
-
-### Critical payment security
-
-- Never expose Kora secret keys in frontend code.
-- Store credentials in environment variables.
-- Never trust frontend payment success callbacks.
-- Verify webhook authenticity.
-- Implement idempotency.
-- Prevent duplicate subscription activation.
-- Validate payment amounts against database prices.
-- Reject mismatched transaction references.
-- Log payment failures without exposing sensitive credentials.
-- Implement retry-safe payment processing.
-- Do not activate subscriptions for PENDING payments.
-
-### Payment states
-
-Provide clear UI feedback for:
-
-- Initializing payment.
-- Awaiting customer confirmation.
-- Payment successful.
-- Payment failed.
-- Payment cancelled.
-- Payment verification pending.
-
-Create a dedicated payment result page.
-
-A user should be able to refresh the page without accidentally creating duplicate transactions.
-
-Deliverable: `docs/KORA_PAYMENT_FLOW.md`
-
----
-
-# 9. ADMIN DASHBOARD
-
-Create a separate, secure admin dashboard.
-
-The dashboard should have a professional interface consistent with the main ScoreDash design.
-
-## 9.1 Dashboard overview
-
-Show:
-
-- Total registered users.
-- Active subscriptions.
-- Expired subscriptions.
-- Total successful payments.
-- Pending payments.
-- Revenue collected.
-- Today's published predictions.
-- Free predictions.
-- Paid predictions.
-
-All metrics must come from actual database queries.
-
-## 9.2 Match management
-
-Create a complete match management module.
-
-Administrators must be able to:
-
-- Add a match.
-- Edit a match.
-- Delete a match.
-- Publish a match.
-- Unpublish a match.
-- Set match as FREE or PAID.
-- Update prediction.
-- Update odds.
-- Update kickoff time.
-- Update final score.
-- Set prediction result as WON, LOST, or VOID.
-
-Use a validated form.
-
-Provide confirmation before destructive operations.
-
-Use pagination and date filters where appropriate.
-
-### Manual prediction entry
-
-Allow administrators to manually enter:
-
-- Home team.
-- Away team.
-- League.
-- Match date.
-- Kickoff time.
-- Prediction selection.
-- Odds.
-- Free/Paid classification.
-
-Do not introduce automatic prediction generation or AI-generated match selections unless explicitly requested in a future development phase.
-
-The administrator is the source of truth for predictions.
-
-## 9.3 Subscription management
-
-Administrators must be able to:
-
-- View available plans.
-- Change plan prices.
-- Change plan durations.
-- Activate/deactivate plans.
-- View active subscriptions.
-- View expired subscriptions.
-- View user subscription history.
-
-Record price and duration snapshots for completed purchases.
-
-## 9.4 Payment management
-
-Display:
-
-- User.
-- Package.
-- Amount.
-- Payment reference.
-- Payment provider.
-- Payment method.
-- Transaction status.
-- Transaction date.
-
-Provide transaction search and filtering.
-
-Administrators must not be able to mark an unverified transaction as successful simply by changing a frontend status field.
-
-Any exceptional manual reconciliation must be audited and require appropriate permissions.
-
-## 9.5 User management
-
-Allow administrators to:
-
-- View registered users.
-- Search users.
-- View account information.
-- View subscription status.
-- View payment history.
-- Suspend/reactivate accounts.
-
-Do not expose password hashes or authentication secrets.
-
-## 9.6 Testimonial management
-
-Allow administrators to:
-
-- Add testimonials.
-- Edit testimonials.
-- Approve or unpublish testimonials.
-- Delete testimonials.
-- Change display order.
-
----
-
-# 10. CORE BUSINESS LOGIC
-
-Implement the following rules centrally in backend services.
-
-### Rule 1: Free predictions
-
-Anyone can view published free predictions.
-
-### Rule 2: Paid predictions
-
-Only users with a valid active subscription can view paid prediction details.
-
-### Rule 3: Subscription expiry
-
-VIP access automatically expires when:
-
-current_time >= expires_at.
-
-### Rule 4: Package pricing
-
-Prices come from the subscription_plans table.
-
-Never hardcode prices as the authoritative source.
-
-### Rule 5: Payment verification
-
-Only verified successful Kora transactions activate subscriptions.
-
-### Rule 6: Prediction management
-
-All predictions are manually entered and managed by administrators.
-
-### Rule 7: Match results
-
-Results are manually updated by administrators.
-
-### Rule 8: Date navigation
-
-The homepage shows the current date and previous five days.
-
-### Rule 9: Winning history
-
-Winning history contains confirmed WON predictions, grouped by date.
-
-### Rule 10: Renewal
-
-Renewal extends an existing active subscription according to the defined renewal policy.
-
-### Rule 11: Data security
-
-Protected prediction data must never be delivered to unauthorized users.
-
-### Rule 12: Consistency
-
-Payment, subscription activation, and related database updates must use transactional operations where appropriate.
-
----
-
-# 11. IMPORTANT API ENDPOINTS
-
-Design RESTful endpoints or equivalent server-side actions.
-
-Suggested endpoints:
-
-### Authentication
-
-POST /api/auth/register
-
-POST /api/auth/login
-
-POST /api/auth/logout
-
-GET /api/auth/me
-
-### Matches
-
-GET /api/matches?date=YYYY-MM-DD
-
-GET /api/matches/winning-history
-
-GET /api/matches/:id
-
-POST /api/admin/matches
-
-PATCH /api/admin/matches/:id
-
-DELETE /api/admin/matches/:id
-
-### Subscriptions
-
-GET /api/subscription-plans
-
-GET /api/subscriptions/current
-
-GET /api/subscriptions/history
-
-POST /api/subscriptions/checkout
-
-### Payments
-
-POST /api/payments/initialize
-
-POST /api/payments/kora/webhook
-
-GET /api/payments/:reference/status
-
-GET /api/payments/history
-
-### Testimonials
-
-GET /api/testimonials
-
-POST /api/admin/testimonials
-
-PATCH /api/admin/testimonials/:id
-
-DELETE /api/admin/testimonials/:id
-
-### Admin
-
-GET /api/admin/dashboard
-
-GET /api/admin/users
-
-GET /api/admin/payments
-
-GET /api/admin/subscriptions
-
-Enforce authorization and input validation on every protected endpoint.
-
-The endpoint list is a suggested interface. Adapt it to the existing architecture.
-
----
-
-# 12. APPLICATION SECURITY
-
-Implement production-grade security.
-
-Requirements:
-
-- Secure password hashing.
-- Secure session management.
-- Role-based access control.
-- Server-side authorization.
-- Input validation.
-- SQL injection protection.
-- Rate limiting on sensitive endpoints.
-- CSRF protection where applicable.
-- Secure HTTP headers.
-- Webhook verification.
-- Payment idempotency.
-- Environment-based secrets.
-- Safe error handling.
-- Audit logs for administrative operations.
-
-Prevent users from modifying:
-
-- Their subscription expiry.
-- Their payment status.
-- Their account role.
-- Paid prediction access.
-- Other users' account data.
-
----
-
-# 13. DEVELOPMENT MILESTONES
-
-Work in the following controlled stages.
-
-## M0 — Product reconnaissance and requirements
-
-- Inspect reference website.
-- Inspect supplied screenshots.
-- Document user journeys.
-- Identify all discoverable pages.
-- Audit existing repository.
-- Finalize architecture.
-- Produce database ER diagram.
-
-Deliverables:
-- REFERENCE_AUDIT.md
-- ARCHITECTURE.md
-- DATABASE_SCHEMA.md
-- IMPLEMENTATION_PLAN.md
-
-Gate: Requirements and architecture approved.
-
-## M1 — Database and authentication
-
-- Implement database schema.
-- Create migrations.
-- Implement registration and login.
-- Implement roles and authorization.
-- Seed default subscription plans.
-- Create initial administrator securely.
-
-Gate: Authentication and database tests pass.
-
-## M2 — Public website and visual implementation
-
-- Implement navbar.
-- Implement homepage.
-- Implement date selector.
-- Implement prediction cards.
-- Implement free/paid visibility.
-- Implement subscription packages.
-- Implement testimonials.
-- Implement winning history.
-- Implement footer.
-
-Gate: Homepage matches the supplied design references and works responsively.
-
-## M3 — Admin dashboard
-
-- Implement dashboard overview.
-- Implement match CRUD.
-- Implement manual result management.
-- Implement subscription plan management.
-- Implement user management.
-- Implement payment history.
-- Implement testimonial management.
-
-Gate: Administrator can manage the complete prediction lifecycle.
-
-## M4 — Subscription and payment integration
-
-- Implement package selection.
-- Implement checkout.
-- Integrate Kora.
-- Implement webhook verification.
-- Implement payment status handling.
-- Implement subscription activation.
-- Implement subscription expiry.
-- Implement renewal.
-
-Gate: End-to-end payment flow passes using Kora's test environment.
-
-## M5 — Security and quality assurance
-
-- Test user access restrictions.
-- Test subscription expiry.
-- Test payment verification.
-- Test duplicate webhooks.
-- Test invalid transactions.
-- Test mobile responsiveness.
-- Test admin authorization.
-- Run unit and integration tests.
-- Run end-to-end tests.
-
-Gate: No known critical security or functional defects.
-
-## M6 — Production deployment
-
-- Configure production environment.
-- Configure database.
-- Configure Kora production credentials.
-- Configure webhook URL.
-- Run production migrations.
-- Build application.
-- Verify production functionality.
-- Document deployment and maintenance.
-
-Gate: Independent production deployment verified.
-
----
-
-# 14. TESTING SCENARIOS
-
-At minimum, test the following user journeys.
-
-### Scenario A: New visitor
-
-1. Opens homepage.
-2. Views free predictions.
-3. Sees paid predictions locked.
-4. Views subscription packages.
-5. Registers an account.
-6. Purchases a package.
-7. Receives VIP access after payment verification.
-
-### Scenario B: Active subscriber
-
-1. Logs in.
-2. Opens homepage.
-3. Views all available predictions.
-4. Checks subscription expiry.
-5. Views payment history.
-
-### Scenario C: Expired subscriber
-
-1. Logs in.
-2. Subscription is expired.
-3. Paid predictions become locked.
-4. Free predictions remain accessible.
-5. User can renew.
-
-### Scenario D: Administrator
-
-1. Logs in.
-2. Opens admin dashboard.
-3. Creates a new match.
-4. Enters prediction and odds.
-5. Sets match as PAID.
-6. Publishes the match.
-7. Updates the result after the match.
-8. Winning history reflects the confirmed result.
-
-### Scenario E: Payment failure
-
-1. User initiates payment.
-2. Payment fails or is cancelled.
-3. No subscription is activated.
-4. User receives appropriate feedback.
-5. User can retry safely.
-
-### Scenario F: Payment security
-
-1. User attempts to spoof a successful frontend callback.
-2. Backend rejects the unverified transaction.
-3. No VIP access is granted.
-
-### Scenario G: Duplicate webhook
-
-1. Kora sends a successful webhook.
-2. Backend processes it.
-3. The same webhook is delivered again.
-4. Backend recognizes the transaction.
-5. No duplicate subscription is created.
-
----
-
-# 15. DOCUMENTATION AND DELIVERABLES
-
-Produce:
-
-1. Complete source code.
-2. Database migrations.
-3. Database ER diagram.
-4. Authentication system.
-5. Public ScoreDash website.
-6. Admin dashboard.
-7. Subscription management.
-8. Kora payment integration.
-9. Payment verification and webhook handling.
-10. Responsive UI.
-11. Automated tests.
-12. `.env.example`.
-13. Architecture documentation.
-14. Database documentation.
-15. Payment flow documentation.
-16. Deployment instructions.
-17. Admin user guide.
-
----
-
-# 16. CODEX EXECUTION RULES
-
-Work autonomously but incrementally.
-
-Before implementation:
-
-- Inspect the existing repository.
-- Identify the current stack.
-- Inspect the reference application.
-- Review both supplied screenshots.
-- Document what you observe.
-- Identify architectural decisions that require approval.
-
-For each milestone:
-
-1. State the objective.
-2. List files to be modified or created.
-3. Implement the changes.
-4. Run tests.
-5. Report actual results.
-6. Document outstanding issues.
-7. Confirm the milestone gate before proceeding.
+Preserve the existing authentication, subscription, payment, admin and match management systems.
 
 Use minimal diffs.
 
-Do not rewrite working modules unnecessarily.
+---
 
-Do not introduce unnecessary dependencies.
+# M1 — GLOBAL GEOLOCATION INITIALIZATION
 
-Do not invent data or claim incomplete features are functional.
+Implement a centralized geolocation initialization service.
 
-Do not expose payment credentials.
+Suggested architecture:
 
-Do not skip testing.
+`lib/geo/`
 
-Do not move past a failed milestone gate.
+- `geo.service.ts`
+- `country-config.ts`
+- `currency.service.ts`
+- `regional-context.ts`
+- `geo.types.ts`
+
+Adapt these paths to the existing repository architecture.
+
+## Execution requirements
+
+When a visitor opens any ScoreDash route:
+
+1. Identify the visitor's IP address using trusted server-side request information.
+2. Determine their country using a reliable IP geolocation provider.
+3. Resolve the country's ISO code.
+4. Retrieve the country's regional configuration.
+5. Initialize the application's regional context.
+6. Make regional settings available to the frontend and backend.
+7. Apply the appropriate currency and regional formatting.
+
+This initialization must happen before pricing-dependent content is rendered wherever possible.
+
+Avoid displaying KES temporarily to Nigerian visitors while their localized pricing loads.
+
+Implement server-side regional detection to reduce incorrect initial rendering and currency flicker.
+
+Do not rely exclusively on browser locale or JavaScript geolocation.
+
+Do not require GPS permissions.
+
+Use trusted proxy headers where available. Never trust arbitrary user-supplied IP or country headers.
+
+## Detection fallback hierarchy
+
+Use:
+
+1. Valid saved user country preference.
+2. Current IP-based country detection.
+3. Existing verified account country, where appropriate.
+4. Browser locale as a weak fallback.
+5. Configured platform default country and currency.
+
+The system should re-check IP-based location on new visits and sessions.
+
+If a user explicitly selects a different country, preserve that preference until they change it.
+
+A manually selected country must not be silently overwritten by automatic detection on every page navigation.
+
+For authenticated accounts, provide a way to update the saved country preference.
+
+For new visitors, initialize the detected country automatically.
 
 ---
 
-# 17. FINAL PRODUCT ACCEPTANCE CRITERIA
+# M2 — CENTRALIZED REGIONAL CONFIGURATION
 
-The project is complete when:
+Create a single source of truth for regional information.
 
-- The public website reproduces the ScoreDash visual experience.
-- Visitors can view free predictions.
-- Paid predictions are securely protected.
-- Users can register and authenticate.
-- Administrators can manually manage all predictions.
-- Administrators can manually update match results.
-- The three subscription packages work.
-- Administrators can change package pricing.
-- Kora payments are integrated and verified.
-- Successful payments activate subscriptions.
-- Subscription expiry is enforced automatically.
-- Users can see their payment and subscription history.
-- Winning history displays confirmed winning predictions.
-- Testimonials are dynamically managed.
-- The application works on mobile and desktop.
-- Database relationships and migrations are documented.
-- Automated tests pass.
-- Production deployment is documented and verified.
+Every part of ScoreDash must obtain its regional information through this service.
 
-# FINAL DIRECTIVE
+Each country configuration should support:
 
-Build ScoreDash as a complete football prediction subscription business platform.
+- Country name.
+- ISO alpha-2 code.
+- ISO alpha-3 code.
+- Currency code.
+- Currency symbol.
+- Currency display name.
+- Currency decimal precision.
+- Currency formatting locale.
+- International dialing code.
+- Timezone.
+- Date format.
+- Number format.
+- Supported Kora payment methods.
+- Regional pricing configuration.
+- Country availability status.
 
-The administrator controls the predictions, odds, match classification, results, and subscription pricing.
+Example:
 
-The user purchases access to the platform, not individual matches.
+KENYA:
+Country: Kenya
+Country code: KE
+Currency: KES
+Symbol: KSh
+Dialing code: +254
+Timezone: Africa/Nairobi
 
-The subscription system controls access to paid predictions.
+NIGERIA:
+Country: Nigeria
+Country code: NG
+Currency: NGN
+Symbol: ₦
+Dialing code: +234
+Timezone: Africa/Lagos
 
-Kora handles payment collection, while the backend independently verifies successful transactions and activates subscriptions.
+GHANA:
+Country: Ghana
+Country code: GH
+Currency: GHS
+Symbol: GH₵
+Dialing code: +233
+Timezone: Africa/Accra
 
-The supplied screenshots define the visual direction. The reference website defines the observable product experience. This specification defines the business rules and intended application behavior.
+SOUTH AFRICA:
+Country: South Africa
+Country code: ZA
+Currency: ZAR
+Symbol: R
+Dialing code: +27
+Timezone: Africa/Johannesburg
 
-Begin with M0. Inspect first, document second, implement third.
+Use maintained country and currency datasets rather than manually maintaining incomplete lists.
 
-Do not begin large-scale coding until the architecture, database relationships, and user workflows are understood.
+Only enable payment countries and currencies supported by the configured Kora merchant account.
 
-The final deliverable must be secure, maintainable, responsive, independently deployable, and ready for real customers.
+Keep country availability separate from country identification.
+
+A visitor may be detected in a country where payments are not yet supported.
+
+In that case, still display appropriate regional information while presenting a clear payment availability message.
+
+---
+
+# M3 — SITE-WIDE REGIONAL CONTEXT
+
+Create a centralized regional context/provider.
+
+Suggested frontend component:
+
+`RegionalProvider`
+
+Expose:
+
+- country
+- countryCode
+- currency
+- currencySymbol
+- currencyLocale
+- timezone
+- dialingCode
+- paymentMethods
+- detectionSource
+- isInitialized
+- updateCountry()
+- refreshRegion()
+
+All relevant application components must consume this centralized context.
+
+Do not independently detect country inside individual React components.
+
+Do not create separate currency conversion implementations in different pages.
+
+Create reusable utilities:
+
+- formatCurrency(amount)
+- formatDate(date)
+- formatDateTime(date)
+- formatPhoneNumber(number)
+- getCountryConfig(countryCode)
+- getLocalizedPrice(planId, countryCode)
+- getAvailablePaymentMethods(countryCode)
+
+All financial values must be formatted using the active regional configuration.
+
+The backend must remain the authoritative source for financial calculations.
+
+Frontend regional context is for presentation and user experience, not payment authorization.
+
+---
+
+# M4 — REGISTRATION PAGE INTEGRATION
+
+Geolocation must be available before the registration form is initialized.
+
+Update the registration experience.
+
+When a visitor opens `/register`:
+
+Automatically prefill:
+
+- Country.
+- Country dialing code.
+- Phone number country selection.
+- Currency preference where applicable.
+- Timezone preference.
+
+Example:
+
+A Nigerian visitor should see:
+
+Country: Nigeria
+Phone: +234
+Currency: NGN
+
+A Kenyan visitor should see:
+
+Country: Kenya
+Phone: +254
+Currency: KES
+
+## Registration form requirements
+
+1. Automatically preselect the detected country.
+2. Automatically configure the phone input's dialing code.
+3. Use appropriate international phone validation.
+4. Allow manual country changes.
+5. Preserve the selected country when navigating between registration steps.
+6. Save the selected country to the user's profile.
+7. Save the user's regional preferences.
+8. Validate country and phone information on the server.
+
+Do not require users to enter their country manually when it has already been detected.
+
+Do not assume the phone number's country must always match the IP-detected country.
+
+A user must be able to register using a valid international phone number.
+
+The registration country should be treated as a user-confirmed account preference rather than proof of physical residence.
+
+---
+
+# M5 — LOGIN AND AUTHENTICATION INTEGRATION
+
+Regional configuration must remain available throughout login and authentication.
+
+Ensure:
+
+- Login page uses the active regional context.
+- Login does not reset currency preferences.
+- Login does not overwrite saved country preferences.
+- Authenticated user profile loads the saved regional settings.
+- Page refresh preserves regional configuration.
+- Logout clears authenticated state without breaking visitor geolocation.
+- Registration and login redirects preserve regional settings.
+
+Do not modify the underlying authentication architecture unnecessarily.
+
+---
+
+# M6 — HOMEPAGE AND MATCH EXPERIENCE
+
+Apply regional settings throughout the homepage.
+
+Update:
+
+- Pricing sections.
+- Subscription cards.
+- Date and time displays.
+- Match kickoff times.
+- Countdown timers.
+- Winning history dates.
+- Transaction displays.
+
+## Match times
+
+Store match kickoff timestamps in UTC.
+
+Display kickoff times using the visitor's configured timezone.
+
+Example:
+
+A match scheduled for 15:00 UTC should display at the appropriate local time for the visitor.
+
+Do not modify stored match timestamps when displaying regional times.
+
+Keep the original event timestamp consistent across all users.
+
+---
+
+# M7 — SUBSCRIPTION AND CURRENCY INTEGRATION
+
+Every subscription price must use the active country configuration.
+
+Examples:
+
+Kenya:
+Silver: KES 200
+
+Nigeria:
+Silver: NGN 2,326
+
+The above Nigerian price is an initial configurable regional price.
+
+Apply the same localization to Gold and Platinum.
+
+Use the existing pricing precedence:
+
+1. Administrator-defined country-specific price.
+2. Automatically converted price using a valid exchange rate.
+3. Explicitly configured fallback pricing.
+
+All subscription pages must retrieve prices from the centralized pricing service.
+
+Apply this to:
+
+- Homepage pricing.
+- Subscription page.
+- Subscription comparison.
+- Checkout.
+- User subscription dashboard.
+- Admin transaction views.
+- Payment history.
+- Payment receipts.
+
+Never hardcode localized amounts in frontend components.
+
+Preserve immutable payment snapshots.
+
+---
+
+# M8 — PAYMENT AND KORA INTEGRATION
+
+The active regional configuration must determine the appropriate payment experience.
+
+When a user proceeds to checkout:
+
+1. Resolve the active country.
+2. Resolve the supported currency.
+3. Retrieve the correct localized plan price.
+4. Retrieve payment channels supported by Kora for that country.
+5. Validate merchant account availability.
+6. Display the available payment methods.
+7. Initialize payment using the server-calculated amount and currency.
+
+Examples:
+
+Kenya:
+Display supported KES payment options, including M-Pesa where enabled.
+
+Nigeria:
+Display supported NGN payment options.
+
+Ghana:
+Display supported GHS payment options where enabled.
+
+Never assume every currency supports every payment method.
+
+Do not rely on the country code sent by the frontend.
+
+The backend must validate the actual selected country and payment configuration.
+
+Keep payment reference, currency, amount and country immutable after checkout initialization.
+
+Do not allow country switching to modify an existing pending transaction.
+
+If the user changes country during checkout, cancel or abandon the old checkout safely and create a new payment attempt using the newly calculated regional pricing.
+
+Maintain existing Kora webhook verification and idempotency.
+
+---
+
+# M9 — OTHER LOCATION-DEPENDENT FEATURES
+
+Audit the entire ScoreDash application and identify every feature that depends on country or location.
+
+Apply regional configuration where appropriate.
+
+Examples:
+
+- Registration forms.
+- Phone number fields.
+- Country selectors.
+- Subscription pricing.
+- Payment methods.
+- Currency formatting.
+- Checkout.
+- Payment receipts.
+- Transaction history.
+- User profile.
+- Account settings.
+- Match kickoff time display.
+- Date and time formatting.
+- Notification timestamps.
+- Regional payment availability.
+- Admin customer records.
+- Financial reporting.
+
+Do not localize football prediction content itself unnecessarily.
+
+Do not change the underlying financial amount of historical transactions.
+
+Do not assume that country determines language.
+
+Language localization can be introduced separately.
+
+---
+
+# M10 — USER PROFILE AND COUNTRY PREFERENCES
+
+Extend the existing user profile if necessary.
+
+Support:
+
+- Country.
+- Country code.
+- Currency preference.
+- Timezone.
+- Phone number.
+- Country preference source.
+
+Allow users to change their country and regional preferences through account settings.
+
+When the user changes country:
+
+- Update regional context.
+- Refresh localized subscription pricing.
+- Refresh supported payment methods.
+- Update phone country selection.
+- Update regional formatting.
+- Persist the preference.
+
+Changing a user's display preference must not retroactively alter previous payments, subscription transactions or account history.
+
+For payment compliance, use the actual verified transaction country and provider requirements where necessary.
+
+---
+
+# M11 — ADMIN CONTROL
+
+Upgrade the admin dashboard with a Regional Settings section.
+
+Administrators must be able to:
+
+- View detected customer countries.
+- View customer currency preferences.
+- Enable or disable supported countries.
+- View supported currencies.
+- View supported Kora payment channels.
+- Configure country-specific pricing.
+- Configure fallback currency.
+- View regional payment statistics.
+- View exchange-rate status.
+- Manage regional pricing overrides.
+
+Provide a searchable country management interface.
+
+Do not expose users' full IP addresses unnecessarily.
+
+Use privacy-conscious geolocation logging.
+
+---
+
+# M12 — PERFORMANCE AND RELIABILITY
+
+The global regionalization system must not slow down every page.
+
+Implement:
+
+- Server-side geolocation.
+- Cached country configurations.
+- Cached exchange rates.
+- Efficient regional context initialization.
+- Request deduplication.
+- Appropriate cache expiration.
+- Graceful fallback.
+- Avoidance of repeated geolocation API calls during navigation.
+
+Use an appropriate detection cache.
+
+Do not cache one visitor's country configuration globally in a way that causes other visitors to inherit the wrong country.
+
+Avoid exposing sensitive geolocation information in public cache keys or shared server-rendered responses.
+
+Prevent hydration mismatches.
+
+Ensure the site renders correctly when geolocation services are unavailable.
+
+---
+
+# M13 — SECURITY AND PRIVACY
+
+Country detection must not be used as an authentication mechanism.
+
+Do not treat IP location as proof of identity or residence.
+
+Do not expose raw IP addresses to frontend components.
+
+Do not trust client-supplied country codes for financial transactions.
+
+Use server-side validation for:
+
+- Country.
+- Currency.
+- Pricing.
+- Payment methods.
+- Transaction amount.
+
+Minimize storage of geolocation information.
+
+Respect applicable privacy and data-protection requirements.
+
+---
+
+# M14 — AUTOMATED TESTING
+
+Create automated tests for the entire regionalization lifecycle.
+
+## Geolocation tests
+
+- Nigerian visitor detected correctly.
+- Kenyan visitor detected correctly.
+- Ghanaian visitor detected correctly.
+- South African visitor detected correctly.
+- Unknown location uses fallback.
+- Geolocation provider failure.
+- Saved country preference.
+- Manual country override.
+- New session re-detection.
+
+## Registration tests
+
+- Country prefilled correctly.
+- Dialing code selected correctly.
+- User can change country.
+- International phone number accepted.
+- Country saved correctly.
+- Registration survives refresh.
+
+## Currency tests
+
+- Correct currency throughout homepage.
+- Correct currency throughout registration where relevant.
+- Correct subscription pricing.
+- Correct checkout amount.
+- Correct payment history formatting.
+- Correct receipt formatting.
+- Correct currency rounding.
+
+## Payment tests
+
+- Country-specific currency.
+- Supported Kora channels.
+- Unsupported channel rejection.
+- Incorrect country rejection where applicable.
+- Immutable payment snapshot.
+- Successful verification.
+- Failed payment.
+- Duplicate webhook.
+
+## Regression tests
+
+Verify existing:
+
+- User registration.
+- User login.
+- Admin login.
+- Subscription management.
+- Payment verification.
+- Match management.
+- Free match access.
+- Paid match access.
+- Session persistence.
+
+---
+
+# M15 — FINAL ACCEPTANCE CRITERIA
+
+The implementation is complete only when:
+
+1. Every new visitor receives automatic country detection when loading ScoreDash.
+2. Regional configuration initializes before dependent content renders.
+3. The homepage uses the detected country.
+4. Registration automatically preselects the appropriate country and phone dialing code.
+5. Login preserves regional preferences.
+6. Subscription prices use the appropriate local currency.
+7. Checkout uses the correct localized amount.
+8. Kora payment methods are selected according to supported country and currency combinations.
+9. Payment receipts use the transaction's original currency.
+10. User dashboards display regional information correctly.
+11. Match kickoff times use the user's timezone.
+12. Users can manually change their country preference.
+13. Country preferences persist across sessions.
+14. The backend validates all financial information.
+15. Existing authentication and subscription functionality remains intact.
+16. Geolocation failure does not prevent users from accessing ScoreDash.
+17. The application works on mobile and desktop.
+18. All automated tests pass.
+
+FINAL DIRECTIVE:
+
+Geolocation is a global application capability.
+
+Do not implement isolated country detection in individual pages.
+
+Build one centralized, reliable regionalization service and integrate it throughout ScoreDash.
+
+A user from any supported country should experience a locally configured ScoreDash application from the moment they open the website through registration, authentication, subscription purchase, payment, account management and subsequent visits.
+
+Start by auditing the existing implementation and then integrate this architecture incrementally.

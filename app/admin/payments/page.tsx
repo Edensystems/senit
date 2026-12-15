@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { formatKes } from "@/lib/utils";
+import { useRegional } from "@/lib/geo/regional-context";
 
 type Payment = any;
 
 export default function AdminPayments() {
+  const { formatCurrency } = useRegional();
   const [items, setItems] = useState<Payment[]>([]);
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
@@ -107,7 +108,7 @@ export default function AdminPayments() {
                     <div className="text-xs text-sd-muted mt-1 truncate">
                       {p.user?.email} {p.user?.phoneNumber ? `• ${p.user.phoneNumber}` : ""} • {p.plan?.name || p.planId.slice(0, 6)} ({p.plan?.code || ""}) • {p.phoneNumber || ""} • {new Date(p.createdAt).toLocaleString()}
                     </div>
-                    <div className="text-sm font-bold mt-1">{formatKes(p.amount)} {p.currency} {p.providerReference ? `• ${p.providerReference}` : ""}</div>
+                    <div className="text-sm font-bold mt-1">{formatCurrency(p.amount, p.currency)} {p.currency} {p.countryCode ? `• ${p.countryCode}` : ""} {p.providerReference ? `• ${p.providerReference}` : ""}</div>
                     {p.subscription && (
                       <div className="text-xs mt-1">
                         Subscription: <span className="font-mono">{p.subscription.id.slice(0, 8)}</span> <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${p.subscription.status === "ACTIVE" ? "bg-emerald-500 text-white" : "bg-zinc-600 text-white"}`}>{p.subscription.status}</span>
@@ -144,7 +145,7 @@ export default function AdminPayments() {
               <div><span className="text-sd-muted">Provider Ref:</span> <span className="font-mono">{selected.providerReference || "—"}</span></div>
               <div><span className="text-sd-muted">User:</span> {selected.user?.email} {selected.user?.firstName ? `(${selected.user.firstName} ${selected.user?.lastName || ""})` : ""} • {selected.user?.phoneNumber}</div>
               <div><span className="text-sd-muted">Plan:</span> {selected.plan?.name} ({selected.plan?.code}) • {selected.planId}</div>
-              <div><span className="text-sd-muted">Amount:</span> <span className="font-bold">{formatKes(selected.amount)} {selected.currency}</span> • {selected.paymentMethod || "MOBILE_MONEY"} • {selected.status}</div>
+              <div><span className="text-sd-muted">Amount:</span> <span className="font-bold">{formatCurrency(selected.amount, selected.currency)} {selected.currency}</span> • {selected.paymentMethod || "MOBILE_MONEY"} • {selected.status}</div>
               <div><span className="text-sd-muted">Phone:</span> {selected.phoneNumber || "—"}</div>
               <div><span className="text-sd-muted">Checkout URL:</span> {selected.checkoutUrl ? <a href={selected.checkoutUrl} target="_blank" className="text-sd-green underline break-all">{selected.checkoutUrl}</a> : "—"}</div>
               <div><span className="text-sd-muted">Dates:</span> Created {new Date(selected.createdAt).toLocaleString()} • Paid {selected.paidAt ? new Date(selected.paidAt).toLocaleString() : "—"} • Verified {selected.verifiedAt ? new Date(selected.verifiedAt).toLocaleString() : "—"}</div>

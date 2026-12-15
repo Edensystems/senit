@@ -3,7 +3,9 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isVipActive } from "@/lib/subscription";
 import Link from "next/link";
-import { formatKes } from "@/lib/utils";
+import { cookies, headers } from "next/headers";
+import { resolveRegionalContext, formatDateTime, formatDate } from "@/lib/geo/geo.service";
+import { formatCurrency } from "@/lib/currency.service";
 import SubscriptionCountdown from "./Countdown";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,16 @@ export default async function SubscriptionDashboardPage() {
   const current = vip?.active ? vip.subscription : null;
   const hasActive = !!current;
 
+  const h = headers();
+  const c = cookies();
+  const { regional } = await resolveRegionalContext({
+    headers: h as any,
+    cookies: c as any,
+    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+    userCountry: user?.countryCode || null,
+    userCountrySource: user?.countrySource || null,
+  });
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <div className="flex flex-wrap gap-3 items-center justify-between">
@@ -73,11 +85,11 @@ export default async function SubscriptionDashboardPage() {
                 <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <div className="text-xs text-sd-muted">Started</div>
-                    <div className="font-semibold">{new Date(current.startsAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}</div>
+                    <div className="font-semibold">{formatDateTime(current.startsAt, regional)}</div>
                   </div>
                   <div>
                     <div className="text-xs text-sd-muted">Expires</div>
-                    <div className="font-semibold">{new Date(current.expiresAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}</div>
+                    <div className="font-semibold">{formatDateTime(current.expiresAt, regional)}</div>
                   </div>
                 </div>
                 <div className="mt-3">
@@ -85,13 +97,13 @@ export default async function SubscriptionDashboardPage() {
                   <SubscriptionCountdown expiresAt={new Date(current.expiresAt).toISOString()} />
                 </div>
               </div>
-              <div className="text-xs text-sd-muted">Active until <span className="text-white font-semibold">{new Date(current.expiresAt).toLocaleDateString("en-KE")}</span> — paid predictions unlocked. No automatic recurring billing; renew manually when expired.</div>
+              <div className="text-xs text-sd-muted">Active until <span className="text-white font-semibold">{formatDate(current.expiresAt, regional)}</span> ({regional.timezone}) — paid predictions unlocked. No automatic recurring billing; renew manually when expired.</div>
             </div>
           ) : subs[0] ? (
             <div className="mt-4 rounded-xl bg-amber-500/10 border border-amber-500/20 p-4">
               <div className="text-sm font-bold">No active VIP</div>
               <div className="text-sm text-sd-muted mt-1">
-                Your last plan <span className="font-bold text-white">{subs[0].plan?.name}</span> expired on {new Date(subs[0].expiresAt).toLocaleDateString("en-KE")} ({subs[0].status}).
+                Your last plan <span className="font-bold text-white">{subs[0].plan?.name}</span> expired on {formatDate(subs[0].expiresAt, regional)} ({subs[0].status}).
               </div>
               <Link href="/#packages" className="inline-block mt-3 bg-sd-green text-white font-bold px-4 py-2 rounded-full text-sm">Renew or Choose Another Plan</Link>
             </div>
@@ -154,11 +166,11 @@ export default async function SubscriptionDashboardPage() {
                 <tr key={p.id} className="border-t border-sd-border">
                   <td className="px-3 py-2 font-mono text-xs">{p.reference}</td>
                   <td className="px-3 py-2">{p.planId.slice(0, 6)}…</td>
-                  <td className="px-3 py-2">{formatKes(p.amount.toString())} {p.currency}</td>
+                  <td className="px-3 py-2">{formatCurrency(p.amount.toString(), p.currency)} {p.currency}</td>
                   <td className="px-3 py-2">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${p.status === "SUCCESSFUL" ? "bg-emerald-500 text-white" : p.status === "PENDING" ? "bg-amber-500 text-white" : "bg-zinc-700 text-white"}`}>{p.status}</span>
                   </td>
-                  <td className="px-3 py-2 text-xs text-sd-muted">{new Date(p.createdAt).toLocaleDateString("en-KE")}</td>
+                  <td className="px-3 py-2 text-xs text-sd-muted">{formatDate(p.createdAt, regional)}</td>
                 </tr>
               ))}
               {pays.length === 0 && (

@@ -55,6 +55,10 @@ model User {
   passwordHash String   @map("password_hash")
   role         Role     @default(USER)
   isActive     Boolean  @default(true) @map("is_active")
+  countryCode  String?  @map("country_code")
+  currency     String?  // preferred currency
+  timezone     String?  // e.g. Africa/Lagos
+  countrySource String? @map("country_source") // preference|ip|profile
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
