@@ -1,618 +1,578 @@
-# MANDATORY ARCHITECTURAL UPGRADE: SCOREDASH GLOBAL GEOLOCATION AND SITE-WIDE REGIONALIZATION
+# SYSTEM PROMPT: SCOREDASH — ADMIN EXCHANGE RATE MANAGEMENT AND CURRENCY CONVERSION CONTROL
 
-## OBJECTIVE
+## ROLE
 
-Upgrade ScoreDash so that country detection and regional configuration happen automatically whenever a visitor loads the website.
+Act as a Senior Full-Stack Engineer, FinTech Architect, Database Engineer, and UI/UX Designer.
 
-Geolocation must be a foundational application service available to the entire application.
+Implement a comprehensive Exchange Rate Management module inside the existing ScoreDash admin dashboard.
 
-This is NOT a pricing-page-only feature.
+The feature must integrate with the existing:
+- Global geolocation service.
+- Country and currency configuration.
+- Subscription pricing engine.
+- Regional pricing overrides.
+- Kora payment integration.
+- Payment records.
+- Admin authentication and authorization.
 
-Every component, page, form, API and business function that depends on the user's country, currency, timezone, phone format or available payment methods must use the centralized regional configuration.
+Do not build a separate currency conversion system.
 
-The system must automatically identify the visitor's country and apply the appropriate regional settings without requiring manual configuration.
+Extend the existing centralized currency and pricing services.
 
-Preserve the existing authentication, subscription, payment, admin and match management systems.
-
-Use minimal diffs.
-
----
-
-# M1 — GLOBAL GEOLOCATION INITIALIZATION
-
-Implement a centralized geolocation initialization service.
-
-Suggested architecture:
-
-`lib/geo/`
-
-- `geo.service.ts`
-- `country-config.ts`
-- `currency.service.ts`
-- `regional-context.ts`
-- `geo.types.ts`
-
-Adapt these paths to the existing repository architecture.
-
-## Execution requirements
-
-When a visitor opens any ScoreDash route:
-
-1. Identify the visitor's IP address using trusted server-side request information.
-2. Determine their country using a reliable IP geolocation provider.
-3. Resolve the country's ISO code.
-4. Retrieve the country's regional configuration.
-5. Initialize the application's regional context.
-6. Make regional settings available to the frontend and backend.
-7. Apply the appropriate currency and regional formatting.
-
-This initialization must happen before pricing-dependent content is rendered wherever possible.
-
-Avoid displaying KES temporarily to Nigerian visitors while their localized pricing loads.
-
-Implement server-side regional detection to reduce incorrect initial rendering and currency flicker.
-
-Do not rely exclusively on browser locale or JavaScript geolocation.
-
-Do not require GPS permissions.
-
-Use trusted proxy headers where available. Never trust arbitrary user-supplied IP or country headers.
-
-## Detection fallback hierarchy
-
-Use:
-
-1. Valid saved user country preference.
-2. Current IP-based country detection.
-3. Existing verified account country, where appropriate.
-4. Browser locale as a weak fallback.
-5. Configured platform default country and currency.
-
-The system should re-check IP-based location on new visits and sessions.
-
-If a user explicitly selects a different country, preserve that preference until they change it.
-
-A manually selected country must not be silently overwritten by automatic detection on every page navigation.
-
-For authenticated accounts, provide a way to update the saved country preference.
-
-For new visitors, initialize the detected country automatically.
+Use minimal diffs and preserve all existing functionality.
 
 ---
 
-# M2 — CENTRALIZED REGIONAL CONFIGURATION
+# M0 — AUDIT EXISTING IMPLEMENTATION
 
-Create a single source of truth for regional information.
+Inspect the repository and identify:
 
-Every part of ScoreDash must obtain its regional information through this service.
+1. Existing exchange-rate service.
+2. Existing ExchangeRate database model.
+3. Existing currency conversion logic.
+4. Existing regional pricing overrides.
+5. Existing subscription plan pricing.
+6. Existing country configuration.
+7. Existing Kora payment integration.
+8. Existing admin dashboard architecture.
+9. Existing audit logging functionality.
 
-Each country configuration should support:
+Determine which components can be reused.
 
-- Country name.
-- ISO alpha-2 code.
-- ISO alpha-3 code.
+Do not duplicate existing models or services.
+
+Document findings in:
+
+`docs/EXCHANGE_RATE_MANAGEMENT.md`
+
+---
+
+# M1 — ADMIN DASHBOARD NAVIGATION
+
+Add a new navigation item to the existing admin dashboard:
+
+**Exchange Rates**
+
+Suggested route:
+
+`/admin/exchange-rates`
+
+Use the existing admin layout, navigation, authentication, permissions and styling.
+
+The page should have four main sections:
+
+1. Exchange Rate Overview.
+2. Update Exchange Rates.
+3. Currency Conversion Preview.
+4. Exchange Rate History.
+
+Create a clean, professional financial-management interface.
+
+Maintain the existing ScoreDash dark visual identity with emerald-green accents.
+
+The interface must be responsive.
+
+---
+
+# M2 — EXCHANGE RATE OVERVIEW
+
+At the top of the page, display dashboard summary cards:
+
+- Base currency.
+- Number of supported currencies.
+- Number of configured exchange rates.
+- Last exchange-rate update.
+- Automatic conversion status.
+
+Use KES as the initial base currency unless the existing implementation specifies otherwise.
+
+Example:
+
+Base currency: KES
+
+Configured rates:
+
+KES → NGN
+KES → GHS
+KES → ZAR
+KES → TZS
+KES → USD
+
+Display the actual stored values from the database.
+
+Do not hardcode exchange-rate values.
+
+Each currency should show:
+
+- Country.
 - Currency code.
 - Currency symbol.
-- Currency display name.
-- Currency decimal precision.
-- Currency formatting locale.
-- International dialing code.
-- Timezone.
-- Date format.
-- Number format.
-- Supported Kora payment methods.
-- Regional pricing configuration.
-- Country availability status.
+- Current exchange rate.
+- Pricing source.
+- Last updated.
+- Status.
+
+---
+
+# M3 — MANUAL EXCHANGE RATE UPDATE FORM
+
+Create a professional form titled:
+
+**Update Exchange Rate**
+
+The administrator must be able to update exchange rates manually.
+
+## Form fields
+
+1. Base currency.
+2. Target currency.
+3. Exchange rate.
+4. Effective date.
+5. Optional description or reason.
+6. Active/inactive status.
 
 Example:
 
-KENYA:
-Country: Kenya
-Country code: KE
-Currency: KES
-Symbol: KSh
-Dialing code: +254
-Timezone: Africa/Nairobi
+Base currency: KES
 
-NIGERIA:
-Country: Nigeria
-Country code: NG
-Currency: NGN
-Symbol: ₦
-Dialing code: +234
-Timezone: Africa/Lagos
+Target currency: NGN
 
-GHANA:
-Country: Ghana
-Country code: GH
-Currency: GHS
-Symbol: GH₵
-Dialing code: +233
-Timezone: Africa/Accra
+Exchange rate: 11.63
 
-SOUTH AFRICA:
-Country: South Africa
-Country code: ZA
-Currency: ZAR
-Symbol: R
-Dialing code: +27
-Timezone: Africa/Johannesburg
+Description: Updated regional conversion rate.
 
-Use maintained country and currency datasets rather than manually maintaining incomplete lists.
+This means:
 
-Only enable payment countries and currencies supported by the configured Kora merchant account.
+1 KES = 11.63 NGN.
 
-Keep country availability separate from country identification.
+If the base Silver price is KES 200:
 
-A visitor may be detected in a country where payments are not yet supported.
+200 × 11.63 = NGN 2,326.
 
-In that case, still display appropriate regional information while presenting a clear payment availability message.
+The conversion direction must always be explicit.
 
----
+Never assume that an entered rate means the inverse conversion.
 
-# M3 — SITE-WIDE REGIONAL CONTEXT
+## Form validation
 
-Create a centralized regional context/provider.
+Validate:
 
-Suggested frontend component:
+- Both currencies exist.
+- Base and target currencies are different.
+- Exchange rate is positive.
+- Exchange rate is a valid decimal.
+- Effective date is valid.
+- No duplicate active rate exists for the same currency pair and effective period.
 
-`RegionalProvider`
+Reject zero, negative, NaN and infinite values.
 
-Expose:
+Use decimal arithmetic.
 
-- country
-- countryCode
-- currency
-- currencySymbol
-- currencyLocale
-- timezone
-- dialingCode
-- paymentMethods
-- detectionSource
-- isInitialized
-- updateCountry()
-- refreshRegion()
+## Form actions
 
-All relevant application components must consume this centralized context.
+Provide:
 
-Do not independently detect country inside individual React components.
+- Save Exchange Rate.
+- Cancel.
+- Preview Conversion.
 
-Do not create separate currency conversion implementations in different pages.
+Before saving, show a confirmation containing:
 
-Create reusable utilities:
+- Base currency.
+- Target currency.
+- Entered exchange rate.
+- Effective date.
+- Estimated impact on subscription prices.
 
-- formatCurrency(amount)
-- formatDate(date)
-- formatDateTime(date)
-- formatPhoneNumber(number)
-- getCountryConfig(countryCode)
-- getLocalizedPrice(planId, countryCode)
-- getAvailablePaymentMethods(countryCode)
-
-All financial values must be formatted using the active regional configuration.
-
-The backend must remain the authoritative source for financial calculations.
-
-Frontend regional context is for presentation and user experience, not payment authorization.
+The administrator must explicitly confirm the update.
 
 ---
 
-# M4 — REGISTRATION PAGE INTEGRATION
+# M4 — BULK EXCHANGE RATE MANAGEMENT
 
-Geolocation must be available before the registration form is initialized.
+Add an option:
 
-Update the registration experience.
+**Manage Multiple Currencies**
 
-When a visitor opens `/register`:
-
-Automatically prefill:
-
-- Country.
-- Country dialing code.
-- Phone number country selection.
-- Currency preference where applicable.
-- Timezone preference.
+Allow the administrator to update several target currencies in one operation.
 
 Example:
 
-A Nigerian visitor should see:
+| Base | Target | Exchange Rate |
+|---|---|---:|
+| KES | NGN | 11.63 |
+| KES | GHS | 0.09 |
+| KES | ZAR | 0.12 |
+| KES | TZS | 20.00 |
+| KES | USD | 0.0077 |
 
-Country: Nigeria
-Phone: +234
-Currency: NGN
+These are illustrative values only. Do not seed them as real exchange rates.
 
-A Kenyan visitor should see:
+The form must support:
 
-Country: Kenya
-Phone: +254
-Currency: KES
+- Adding currency rows.
+- Removing currency rows.
+- Editing rates.
+- Validating all rows.
+- Previewing all conversions.
+- Saving the updates together.
 
-## Registration form requirements
-
-1. Automatically preselect the detected country.
-2. Automatically configure the phone input's dialing code.
-3. Use appropriate international phone validation.
-4. Allow manual country changes.
-5. Preserve the selected country when navigating between registration steps.
-6. Save the selected country to the user's profile.
-7. Save the user's regional preferences.
-8. Validate country and phone information on the server.
-
-Do not require users to enter their country manually when it has already been detected.
-
-Do not assume the phone number's country must always match the IP-detected country.
-
-A user must be able to register using a valid international phone number.
-
-The registration country should be treated as a user-confirmed account preference rather than proof of physical residence.
+Use a database transaction so a failed bulk update does not leave partially updated exchange rates.
 
 ---
 
-# M5 — LOGIN AND AUTHENTICATION INTEGRATION
+# M5 — AUTOMATIC AND MANUAL RATE MANAGEMENT
 
-Regional configuration must remain available throughout login and authentication.
+Support two exchange-rate sources:
 
-Ensure:
+1. AUTOMATIC.
+2. MANUAL.
 
-- Login page uses the active regional context.
-- Login does not reset currency preferences.
-- Login does not overwrite saved country preferences.
-- Authenticated user profile loads the saved regional settings.
-- Page refresh preserves regional configuration.
-- Logout clears authenticated state without breaking visitor geolocation.
-- Registration and login redirects preserve regional settings.
+Each exchange rate must record its source.
 
-Do not modify the underlying authentication architecture unnecessarily.
+## Automatic mode
+
+When automatic mode is enabled:
+
+- Retrieve rates from the configured exchange-rate provider.
+- Validate the response.
+- Update the database.
+- Record provider information.
+- Record retrieval timestamp.
+- Record the previous rate.
+- Handle provider failures safely.
+
+## Manual mode
+
+When manual mode is enabled:
+
+- Use the administrator-entered rate.
+- Do not overwrite it during automatic synchronization.
+- Preserve the previous rate in exchange-rate history.
+
+## Priority
+
+Apply the following precedence:
+
+1. Active administrator-defined country-specific subscription price.
+2. Active manually configured exchange rate.
+3. Valid automatically retrieved exchange rate.
+4. Explicitly configured fallback pricing.
+
+The admin must be able to change the source for individual currency pairs.
+
+Provide a global automatic synchronization toggle and per-currency-pair source controls.
+
+Do not silently replace manual rates with automatic rates.
 
 ---
 
-# M6 — HOMEPAGE AND MATCH EXPERIENCE
+# M6 — SUBSCRIPTION PRICE IMPACT PREVIEW
 
-Apply regional settings throughout the homepage.
+This is an important feature.
 
-Update:
-
-- Pricing sections.
-- Subscription cards.
-- Date and time displays.
-- Match kickoff times.
-- Countdown timers.
-- Winning history dates.
-- Transaction displays.
-
-## Match times
-
-Store match kickoff timestamps in UTC.
-
-Display kickoff times using the visitor's configured timezone.
+Whenever an administrator updates an exchange rate, automatically calculate the impact on all subscription plans using automatic conversion.
 
 Example:
 
-A match scheduled for 15:00 UTC should display at the appropriate local time for the visitor.
+Base Silver:
+KES 200
 
-Do not modify stored match timestamps when displaying regional times.
+Exchange rate:
+1 KES = 11.63 NGN
 
-Keep the original event timestamp consistent across all users.
+Localized Silver:
+NGN 2,326
 
----
+Base Gold:
+KES 700
 
-# M7 — SUBSCRIPTION AND CURRENCY INTEGRATION
+Localized Gold:
+NGN 8,141
 
-Every subscription price must use the active country configuration.
+Base Platinum:
+KES 2,000
 
-Examples:
+Localized Platinum:
+NGN 23,260
 
-Kenya:
-Silver: KES 200
+Display a preview table:
 
-Nigeria:
-Silver: NGN 2,326
+| Plan | Base Price | Localized Price |
+|---|---:|---:|
+| Silver | KES 200 | NGN 2,326 |
+| Gold | KES 700 | NGN 8,141 |
+| Platinum | KES 2,000 | NGN 23,260 |
 
-The above Nigerian price is an initial configurable regional price.
+Use the actual database subscription plans.
 
-Apply the same localization to Gold and Platinum.
+Do not hardcode these plans or amounts.
 
-Use the existing pricing precedence:
+Clearly identify pricing sources:
 
-1. Administrator-defined country-specific price.
-2. Automatically converted price using a valid exchange rate.
-3. Explicitly configured fallback pricing.
+- Manual regional price.
+- Manual exchange rate.
+- Automatic exchange rate.
 
-All subscription pages must retrieve prices from the centralized pricing service.
+Manually overridden regional prices must remain unchanged.
 
-Apply this to:
-
-- Homepage pricing.
-- Subscription page.
-- Subscription comparison.
-- Checkout.
-- User subscription dashboard.
-- Admin transaction views.
-- Payment history.
-- Payment receipts.
-
-Never hardcode localized amounts in frontend components.
-
-Preserve immutable payment snapshots.
+Provide a clear warning when an exchange-rate update will materially change displayed subscription prices.
 
 ---
 
-# M8 — PAYMENT AND KORA INTEGRATION
+# M7 — DATABASE AND HISTORY MANAGEMENT
 
-The active regional configuration must determine the appropriate payment experience.
+Inspect the existing ExchangeRate model.
 
-When a user proceeds to checkout:
+Extend it only where necessary.
 
-1. Resolve the active country.
-2. Resolve the supported currency.
-3. Retrieve the correct localized plan price.
-4. Retrieve payment channels supported by Kora for that country.
-5. Validate merchant account availability.
-6. Display the available payment methods.
-7. Initialize payment using the server-calculated amount and currency.
+The exchange-rate record should support:
 
-Examples:
+- id
+- baseCurrency
+- targetCurrency
+- rate
+- source
+- provider
+- effectiveAt
+- retrievedAt
+- expiresAt
+- updatedBy
+- description
+- isActive
+- createdAt
+- updatedAt
 
-Kenya:
-Display supported KES payment options, including M-Pesa where enabled.
+Create a historical record whenever a rate changes.
 
-Nigeria:
-Display supported NGN payment options.
+Do not overwrite the only copy of an existing rate.
 
-Ghana:
-Display supported GHS payment options where enabled.
+Preserve:
 
-Never assume every currency supports every payment method.
+- Previous rate.
+- New rate.
+- Administrator who made the change.
+- Timestamp.
+- Reason for change.
+- Update source.
 
-Do not rely on the country code sent by the frontend.
+If a separate history table is needed, create it safely.
 
-The backend must validate the actual selected country and payment configuration.
+Suggested model:
 
-Keep payment reference, currency, amount and country immutable after checkout initialization.
+`ExchangeRateHistory`
 
-Do not allow country switching to modify an existing pending transaction.
-
-If the user changes country during checkout, cancel or abandon the old checkout safely and create a new payment attempt using the newly calculated regional pricing.
-
-Maintain existing Kora webhook verification and idempotency.
-
----
-
-# M9 — OTHER LOCATION-DEPENDENT FEATURES
-
-Audit the entire ScoreDash application and identify every feature that depends on country or location.
-
-Apply regional configuration where appropriate.
-
-Examples:
-
-- Registration forms.
-- Phone number fields.
-- Country selectors.
-- Subscription pricing.
-- Payment methods.
-- Currency formatting.
-- Checkout.
-- Payment receipts.
-- Transaction history.
-- User profile.
-- Account settings.
-- Match kickoff time display.
-- Date and time formatting.
-- Notification timestamps.
-- Regional payment availability.
-- Admin customer records.
-- Financial reporting.
-
-Do not localize football prediction content itself unnecessarily.
-
-Do not change the underlying financial amount of historical transactions.
-
-Do not assume that country determines language.
-
-Language localization can be introduced separately.
+Historical exchange rates must be immutable.
 
 ---
 
-# M10 — USER PROFILE AND COUNTRY PREFERENCES
+# M8 — EXCHANGE RATE API
 
-Extend the existing user profile if necessary.
+Implement APIs following the existing application conventions.
 
-Support:
+Suggested endpoints:
 
-- Country.
-- Country code.
-- Currency preference.
-- Timezone.
-- Phone number.
-- Country preference source.
+ADMIN:
 
-Allow users to change their country and regional preferences through account settings.
+GET `/api/admin/exchange-rates`
 
-When the user changes country:
+POST `/api/admin/exchange-rates`
 
-- Update regional context.
-- Refresh localized subscription pricing.
-- Refresh supported payment methods.
-- Update phone country selection.
-- Update regional formatting.
-- Persist the preference.
+PATCH `/api/admin/exchange-rates/[id]`
 
-Changing a user's display preference must not retroactively alter previous payments, subscription transactions or account history.
+GET `/api/admin/exchange-rates/history`
 
-For payment compliance, use the actual verified transaction country and provider requirements where necessary.
+POST `/api/admin/exchange-rates/bulk-update`
 
----
+POST `/api/admin/exchange-rates/sync`
 
-# M11 — ADMIN CONTROL
+GET `/api/admin/exchange-rates/preview`
 
-Upgrade the admin dashboard with a Regional Settings section.
+All management endpoints must require administrator authorization.
 
-Administrators must be able to:
+PUBLIC:
 
-- View detected customer countries.
-- View customer currency preferences.
-- Enable or disable supported countries.
-- View supported currencies.
-- View supported Kora payment channels.
-- Configure country-specific pricing.
-- Configure fallback currency.
-- View regional payment statistics.
-- View exchange-rate status.
-- Manage regional pricing overrides.
+GET `/api/currency/rates`
 
-Provide a searchable country management interface.
+The public endpoint should expose only the currency information needed for pricing.
 
-Do not expose users' full IP addresses unnecessarily.
+Never expose internal administrative details.
 
-Use privacy-conscious geolocation logging.
+Validate all requests server-side.
+
+Use consistent JSON responses.
 
 ---
 
-# M12 — PERFORMANCE AND RELIABILITY
+# M9 — INTEGRATE WITH THE GLOBAL PRICING ENGINE
 
-The global regionalization system must not slow down every page.
+After a successful exchange-rate update:
+
+1. Save the new rate.
+2. Preserve its history.
+3. Update the active pricing configuration.
+4. Invalidate relevant pricing caches.
+5. Refresh localized subscription prices.
+6. Make updated prices available to new checkout sessions.
+
+Do not modify existing pending payment snapshots.
+
+Do not modify completed payment records.
+
+Do not retroactively change existing subscriptions.
+
+Do not modify manually overridden regional prices.
+
+A change in exchange rates must affect only prices that use automatic conversion.
+
+Ensure all calculations happen server-side.
+
+---
+
+# M10 — ADMIN AUDIT AND SECURITY
+
+Only authorized administrators can modify exchange rates.
 
 Implement:
 
-- Server-side geolocation.
-- Cached country configurations.
-- Cached exchange rates.
-- Efficient regional context initialization.
-- Request deduplication.
-- Appropriate cache expiration.
-- Graceful fallback.
-- Avoidance of repeated geolocation API calls during navigation.
+- Role-based access control.
+- Input validation.
+- Audit logging.
+- Rate update confirmation.
+- Historical records.
+- Protection against unauthorized modification.
+- Protection against duplicate submissions.
 
-Use an appropriate detection cache.
+Never trust exchange rates submitted by frontend code without validation.
 
-Do not cache one visitor's country configuration globally in a way that causes other visitors to inherit the wrong country.
+Do not expose database credentials or payment secrets.
 
-Avoid exposing sensitive geolocation information in public cache keys or shared server-rendered responses.
-
-Prevent hydration mismatches.
-
-Ensure the site renders correctly when geolocation services are unavailable.
+All financial calculations must use appropriate decimal precision.
 
 ---
 
-# M13 — SECURITY AND PRIVACY
+# M11 — AUTOMATED TESTING
 
-Country detection must not be used as an authentication mechanism.
+Test:
 
-Do not treat IP location as proof of identity or residence.
+## Manual rate updates
 
-Do not expose raw IP addresses to frontend components.
+- Valid rate update.
+- Zero rate rejection.
+- Negative rate rejection.
+- Invalid currency rejection.
+- Duplicate rate handling.
+- Historical record creation.
+- Admin authorization.
 
-Do not trust client-supplied country codes for financial transactions.
+## Bulk updates
 
-Use server-side validation for:
+- Multiple valid currency updates.
+- Invalid row handling.
+- Transaction rollback.
+- Duplicate currency pair handling.
 
-- Country.
-- Currency.
-- Pricing.
-- Payment methods.
-- Transaction amount.
+## Automatic conversion
 
-Minimize storage of geolocation information.
-
-Respect applicable privacy and data-protection requirements.
-
----
-
-# M14 — AUTOMATED TESTING
-
-Create automated tests for the entire regionalization lifecycle.
-
-## Geolocation tests
-
-- Nigerian visitor detected correctly.
-- Kenyan visitor detected correctly.
-- Ghanaian visitor detected correctly.
-- South African visitor detected correctly.
-- Unknown location uses fallback.
-- Geolocation provider failure.
-- Saved country preference.
-- Manual country override.
-- New session re-detection.
-
-## Registration tests
-
-- Country prefilled correctly.
-- Dialing code selected correctly.
-- User can change country.
-- International phone number accepted.
-- Country saved correctly.
-- Registration survives refresh.
-
-## Currency tests
-
-- Correct currency throughout homepage.
-- Correct currency throughout registration where relevant.
-- Correct subscription pricing.
-- Correct checkout amount.
-- Correct payment history formatting.
-- Correct receipt formatting.
+- Correct conversion.
 - Correct currency rounding.
+- Manual regional override precedence.
+- Manual rate protection.
+- Automatic rate synchronization.
+- Stale rate handling.
 
-## Payment tests
+## Subscription integration
 
-- Country-specific currency.
-- Supported Kora channels.
-- Unsupported channel rejection.
-- Incorrect country rejection where applicable.
-- Immutable payment snapshot.
-- Successful verification.
-- Failed payment.
-- Duplicate webhook.
+- Silver localized pricing.
+- Gold localized pricing.
+- Platinum localized pricing.
+- Rate update refreshes automatic prices.
+- Manual regional prices remain unchanged.
+- Existing payment snapshots remain unchanged.
+- Historical payments remain unchanged.
 
-## Regression tests
+## Security
 
-Verify existing:
-
-- User registration.
-- User login.
-- Admin login.
-- Subscription management.
-- Payment verification.
-- Match management.
-- Free match access.
-- Paid match access.
-- Session persistence.
+- Normal user cannot update exchange rates.
+- Unauthenticated visitor cannot update exchange rates.
+- Admin can update rates.
+- Invalid requests are rejected.
 
 ---
 
-# M15 — FINAL ACCEPTANCE CRITERIA
+# M12 — DOCUMENTATION AND DEPLOYMENT
 
-The implementation is complete only when:
+Create or update:
 
-1. Every new visitor receives automatic country detection when loading ScoreDash.
-2. Regional configuration initializes before dependent content renders.
-3. The homepage uses the detected country.
-4. Registration automatically preselects the appropriate country and phone dialing code.
-5. Login preserves regional preferences.
-6. Subscription prices use the appropriate local currency.
-7. Checkout uses the correct localized amount.
-8. Kora payment methods are selected according to supported country and currency combinations.
-9. Payment receipts use the transaction's original currency.
-10. User dashboards display regional information correctly.
-11. Match kickoff times use the user's timezone.
-12. Users can manually change their country preference.
-13. Country preferences persist across sessions.
-14. The backend validates all financial information.
-15. Existing authentication and subscription functionality remains intact.
-16. Geolocation failure does not prevent users from accessing ScoreDash.
-17. The application works on mobile and desktop.
-18. All automated tests pass.
+`docs/EXCHANGE_RATE_MANAGEMENT.md`
+
+`docs/EXCHANGE_RATE_API.md`
+
+`docs/EXCHANGE_RATE_TEST_REPORT.md`
+
+Document:
+
+- Database structure.
+- Manual rate management.
+- Automatic synchronization.
+- Pricing conversion rules.
+- Regional overrides.
+- Cache invalidation.
+- Admin permissions.
+- Deployment requirements.
+
+Before deployment:
+
+1. Run type checking.
+2. Run linting.
+3. Run unit tests.
+4. Run integration tests.
+5. Run production build.
+6. Review migrations.
+7. Verify Railway environment configuration.
+8. Deploy.
+9. Verify admin access.
+10. Verify a manual rate update.
+11. Verify localized pricing refresh.
+
+Do not reset the production database.
+
+---
+
+# MILESTONE EXECUTION
+
+M0 — Audit existing currency architecture.
+
+M1 — Build admin exchange-rate dashboard.
+
+M2 — Implement manual exchange-rate form.
+
+M3 — Implement bulk rate updates.
+
+M4 — Implement automatic/manual rate controls.
+
+M5 — Implement subscription impact preview.
+
+M6 — Implement exchange-rate history.
+
+M7 — Integrate with global pricing service.
+
+M8 — Implement security and automated tests.
+
+M9 — Deploy and verify.
+
+Do not skip milestone gates.
+
+Use minimal diffs and preserve existing functionality.
 
 FINAL DIRECTIVE:
 
-Geolocation is a global application capability.
+Build a professional Exchange Rate Management module that gives ScoreDash administrators complete control over currency conversion.
 
-Do not implement isolated country detection in individual pages.
+An administrator must be able to update the KES-to-NGN exchange rate, preview the impact on Silver, Gold and Platinum subscriptions, confirm the update, and have all automatically converted regional prices refresh throughout ScoreDash.
 
-Build one centralized, reliable regionalization service and integrate it throughout ScoreDash.
+Manual regional pricing overrides must remain untouched.
 
-A user from any supported country should experience a locally configured ScoreDash application from the moment they open the website through registration, authentication, subscription purchase, payment, account management and subsequent visits.
+Existing payment records and pending checkout snapshots must never be recalculated.
 
-Start by auditing the existing implementation and then integrate this architecture incrementally.
+Start with M0 and proceed incrementally.

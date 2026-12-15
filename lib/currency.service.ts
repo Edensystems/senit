@@ -8,6 +8,11 @@ const RATE_TTL_MS = Number(process.env.EXCHANGE_RATE_TTL_MS || 1000 * 60 * 60 * 
 const rateCache = new Map<string, { rate: Decimal; at: number }>();
 const ratePending = new Map<string, Promise<{ rate: Decimal; provider: string; retrievedAt: Date } | null>>();
 
+export function invalidateRateCache(base?: string, target?: string) {
+  if (base && target) rateCache.delete(`${base}->${target}`);
+  else rateCache.clear();
+}
+
 export function getCountryCurrency(code: string) {
   return getCountryConfig(code)?.currency || DEFAULT_COUNTRY.currency;
 }
