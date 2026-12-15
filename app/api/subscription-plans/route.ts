@@ -3,10 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getLocalizedPlanPrice, detectCountry } from "@/lib/currency.service";
 import { getCountryConfig, DEFAULT_COUNTRY } from "@/lib/country";
 
-export async function GET(req?: NextRequest) {
+export async function GET(req: NextRequest) {
   try {
     const plans = await prisma.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { displayOrder: "asc" } });
-    const country = req ? (req.nextUrl.searchParams.get("country") || (await detectCountry({ headers: req.headers, cookies: (req as any).cookies } as any))) : DEFAULT_COUNTRY.code;
+    const country = req.nextUrl.searchParams.get("country") || (await detectCountry({ headers: req.headers, cookies: (req as any).cookies } as any));
     const cfg = getCountryConfig(country) || DEFAULT_COUNTRY;
     const localized = await Promise.all(
       plans.map(async (p: any) => {
