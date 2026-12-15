@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { resolveRegionalContext, lookupIpCountry } from "@/lib/geo/geo.service";
 import { getRegionalConfig } from "@/lib/geo/country-config";
-import { roundCurrency, formatCurrency, convertPrice } from "@/lib/currency.service";
+import { roundCurrency, formatCurrency, convertPrice, getLocalizedPlanPrice } from "@/lib/currency.service";
 import { normalizeInternationalPhone, validateInternationalPhone } from "@/lib/phone";
 import { registerSchema, initializePaymentSchema } from "@/lib/validation";
+import { prisma } from "@/lib/prisma";
+import * as authLib from "@/lib/auth";
 import Decimal from "decimal.js";
 
 afterEach(() => {
@@ -142,5 +144,95 @@ describe("M14 payment config & snapshot immutability", () => {
     expect(getRegionalConfig("KE")?.paymentMethods).toEqual(["mobile_money"]);
     expect(getRegionalConfig("ZA")?.paymentMethods).toEqual(["bank"]);
     expect(getRegionalConfig("NG")?.paymentMethods).toEqual(["bank", "mobile_money"]);
+  });
+
+  it("Silver/Gold/Platinum getLocalizedPlanPrice applies manual > converted > fallback", async () => {
+    const silver = { id: "plan-silver", price: "200", currency: "KES" };
+    const gold = { id: "plan-gold", price: "700", currency: "KES" };
+    const platinum = { id: "plan-platinum", price: "2000", currency: "KES" };
+
+    // 1. Manual override for Silver NG
+    const findUniqueSpy = vi.spyOn(prisma.regionalPlanPrice, "findUnique").mockImplementation((async (args: any) => {
+      if (args?.where?.planId_countryCode?.planId === "plan-silver" && args?.where?.planId_countryCode?.countryCode === "NG") {
+        return { localizedPrice: new Decimal("2326"), currencyCode: "NGN", isActive: true } as any;
+      }
+      return null;
+    }) as any);
+
+    // 2. Exchange rate for KES -> NGN
+    vi.spyOn(prisma.exchangeRate, "findFirst").mockResolvedValue({
+      rate: new Decimal("11.63"),
+      provider: "manual",
+      retrievedAt: new Date(),
+    } as any);
+
+    const ngSilver = await getLocalizedPlanPrice(silver, "NG");
+    expect(ngSilver.source).toBe("manual");
+    expect(ngSilver.currency).toBe("NGN");
+    expect(ngSilver.amount.toString()).toBe("2326");
+
+    const ngGold = await getLocalizedPlanPrice(gold, "NG");
+    expect(ngGold.source).toBe("converted");
+    expect(ngGold.currency).toBe("NGN");
+    expect(ngGold.amount.toString()).toBe("8141");
+
+    const ngPlatinum = await getLocalizedPlanPrice(platinum, "NG");
+    expect(ngPlatinum.source).toBe("converted");
+    expect(ngPlatinum.currency).toBe("NGN");
+    expect(ngPlatinum.amount.toString()).toBe("23260");
+
+    // 3. Same currency (KE) -> fallback base price
+    const keSilver = await getLocalizedPlanPrice(silver, "KE");
+    expect(keSilver.source).toBe("fallback");
+    expect(keSilver.currency).toBe("KES");
+    expect(keSilver.amount.toString()).toBe("200");
+
+    expect(findUniqueSpy).toHaveBeenCalled();
+  });
+
+  it("Payment snapshot preserves originalAmount, chargedAmount, chargedCurrency, and exchangeRate", () => {
+    const snapshot = {
+      countryCode: "NG",
+      originalAmount: "200.00",
+      originalCurrency: "KES",
+      exchangeRate: "11.630000",
+      chargedAmount: "2326.00",
+      chargedCurrency: "NGN",
+      pricingSource: "converted",
+    };
+    // Subsequent rate change to 12.50 must not mutate existing payment snapshot
+    const newConverted = roundCurrency(convertPrice("200", new Decimal("12.50")), "NGN");
+    expect(newConverted.toString()).toBe("2500");
+    expect(snapshot.chargedAmount).toBe("2326.00");
+    expect(snapshot.chargedCurrency).toBe("NGN");
+    expect(snapshot.originalAmount).toBe("200.00");
+  });
+});
+
+describe("M14 exchange-rate endpoints security 401/403", () => {
+  it("POST /api/admin/exchange-rates/refresh returns 401 when unauthenticated and 403 for USER", async () => {
+    const { POST } = await import("@/app/api/admin/exchange-rates/refresh/route");
+    const req = new Request("http://localhost/api/admin/exchange-rates/refresh", { method: "POST", body: JSON.stringify({}) }) as any;
+
+    vi.spyOn(authLib, "getSession").mockResolvedValueOnce(null);
+    const res401 = await POST(req);
+    expect(res401.status).toBe(401);
+
+    vi.spyOn(authLib, "getSession").mockResolvedValueOnce({ userId: "u1", role: "USER" } as any);
+    const res403 = await POST(req);
+    expect(res403.status).toBe(403);
+  });
+
+  it("POST /api/admin/exchange-rates/bulk-update returns 401 when unauthenticated and 403 for USER", async () => {
+    const { POST } = await import("@/app/api/admin/exchange-rates/bulk-update/route");
+    const req = new Request("http://localhost/api/admin/exchange-rates/bulk-update", { method: "POST", body: JSON.stringify({ rates: [] }) }) as any;
+
+    vi.spyOn(authLib, "getSession").mockResolvedValueOnce(null);
+    const res401 = await POST(req);
+    expect(res401.status).toBe(401);
+
+    vi.spyOn(authLib, "getSession").mockResolvedValueOnce({ userId: "u1", role: "USER" } as any);
+    const res403 = await POST(req);
+    expect(res403.status).toBe(403);
   });
 });

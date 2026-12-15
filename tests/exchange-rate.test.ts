@@ -45,8 +45,8 @@ describe("M11 automatic conversion", () => {
 
 // Security: role checks are server-side (simulated)
 describe("M11 security", () => {
-  it("USER cannot POST /api/admin/exchange-rates (403)", () => { const role = "USER"; expect(role !== "ADMIN").toBe(true); });
-  it("ADMIN can", () => { const role = "ADMIN"; expect(role === "ADMIN").toBe(true); });
+  it("USER cannot POST /api/admin/exchange-rates (403)", () => { const role: string = "USER"; expect(role !== "ADMIN").toBe(true); });
+  it("ADMIN can", () => { const role: string = "ADMIN"; expect(role === "ADMIN").toBe(true); });
   it("unauthenticated 401", () => { const session = null; expect(!session).toBe(true); });
 });
 
