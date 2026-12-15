@@ -44,6 +44,9 @@ export default function CheckoutClient({ plan, user }: { plan: Plan; user: User 
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  // Country from cookie or URL (pricing page sets sd_country)
+  const countryCode = typeof document !== "undefined" ? (document.cookie.match(/sd_country=([^;]+)/)?.[1] || new URLSearchParams(window.location.search).get("country") || "KE") : "KE";
+
   async function confirmPay() {
     setError(null);
     setMsg(null);
@@ -63,7 +66,7 @@ export default function CheckoutClient({ plan, user }: { plan: Plan; user: User 
           const r = await fetch(ep, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ planId: plan.id, phoneNumber: phone }),
+            body: JSON.stringify({ planId: plan.id, phoneNumber: phone, countryCode }),
           });
           const txt = await r.text();
           try {

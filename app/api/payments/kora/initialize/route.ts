@@ -5,6 +5,8 @@ import { normalizeKePhone } from "@/lib/phone";
 import { koraInitializeCharge, generateReference, isKoraMock } from "@/lib/kora";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { initializePaymentSchema } from "@/lib/validation";
+import { getLocalizedPlanPrice, detectCountry } from "@/lib/currency.service";
+import { getCountryConfig } from "@/lib/country";
 
 // Spec endpoint: POST /api/payments/kora/initialize
 // Reuses same logic as /api/payments/initialize (DB is source of truth for price)
@@ -39,9 +41,19 @@ export async function POST(req: NextRequest) {
   } catch {}
   if (!user) return NextResponse.json({ success: false, error: "User not found", code: "NOT_FOUND" }, { status: 404 });
 
+  // M6 multi-currency: determine country → localized price
+  const countryCode = (body?.countryCode as string) || (req.cookies.get("sd_country")?.value) || (await detectCountry({ headers: req.headers, cookies: req.cookies } as any));
+  const cfg = getCountryConfig(countryCode);
+  if (cfg && !(cfg.koraChannels || []).length) {
+    return NextResponse.json({ success: false, error: `Currency ${cfg.currency} not supported by Kora`, code: "UNSUPPORTED_CURRENCY" }, { status: 400 });
+  }
+  const localized = await getLocalizedPlanPrice({ id: plan.id, price: plan.price.toString(), currency: (plan as any).currency || "KES" }, cfg ? cfg.code : countryCode);
+  const amountStr = localized.amount.toString();
+  const currency = localized.currency;
+  const pricingSource = localized.source;
+  const exchangeRate = localized.rate?.toString() || null;
+
   const reference = generateReference();
-  const amountStr = plan.price.toString();
-  const currency = (plan as any).currency || "KES";
 
   let payment: any = null;
   try {
@@ -50,11 +62,19 @@ export async function POST(req: NextRequest) {
         userId: user.id,
         planId: plan.id,
         reference,
-        amount: plan.price,
+        amount: localized.amount as any,
         currency,
         phoneNumber: phone,
         status: "INITIATED",
         paymentMethod: "MOBILE_MONEY",
+        countryCode: cfg ? cfg.code : countryCode,
+        originalAmount: plan.price as any,
+        originalCurrency: (plan as any).currency || "KES",
+        exchangeRate: exchangeRate as any,
+        chargedAmount: localized.amount as any,
+        chargedCurrency: currency,
+        pricingSource,
+        pricingTimestamp: new Date(),
       },
     });
   } catch (e: any) {

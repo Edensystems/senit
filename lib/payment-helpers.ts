@@ -2,16 +2,22 @@ import { prisma } from "@/lib/prisma";
 import { calculateExpiration, renewalStartsAt } from "@/lib/subscription";
 
 export async function handleSuccessfulPayment(reference: string, providerReference: string | null, currency: string, amountStr: string | null, raw: any) {
-  const payment = await prisma.payment.findUnique({ where: { reference }, include: { plan: true } });
+  const payment: any = await prisma.payment.findUnique({ where: { reference }, include: { plan: true } });
   if (!payment) throw new Error("Payment not found for reference " + reference);
   if (payment.status === "SUCCESSFUL") return { already: true, payment }; // idempotent
 
-  // Validate amount/currency if provided
-  if (currency && currency !== payment.currency) throw new Error("Currency mismatch");
+  // Validate amount/currency against immutable snapshot (chargedAmount/currency if multi-currency, else amount/currency)
+  const expectedCurrency = payment.chargedCurrency || payment.currency;
+  const expectedAmount = payment.chargedAmount != null ? payment.chargedAmount.toString() : payment.amount.toString();
+  if (currency && currency !== expectedCurrency) throw new Error(`Currency mismatch expected ${expectedCurrency} got ${currency}`);
   if (amountStr) {
-    const expected = Number(payment.amount.toString());
+    const expected = Number(expectedAmount);
     const got = Number(String(amountStr).replace(/[^0-9.]/g, ""));
     if (!isNaN(expected) && !isNaN(got) && Math.abs(expected - got) > 0.01) throw new Error(`Amount mismatch expected ${expected} got ${got}`);
+  }
+  // Also validate countryCode if present (must match snapshot)
+  if (payment.countryCode && raw && raw.countryCode && raw.countryCode !== payment.countryCode) {
+    console.warn("[audit] country mismatch reference=%s expected %s got %s", reference, payment.countryCode, raw.countryCode);
   }
 
   // Determine subscription window — queue after existing active (never destroy)

@@ -113,6 +113,7 @@ model SubscriptionPlan {
 
   subscriptions Subscription[]
   payments      Payment[]
+  regionalPrices RegionalPlanPrice[]
 
   @@map("subscription_plans")
 }
@@ -156,6 +157,15 @@ model Payment {
   providerResponse  Json?         @map("provider_response")
   paidAt            DateTime?     @map("paid_at")
   verifiedAt        DateTime?     @map("verified_at")
+  // M4 multi-currency snapshot (immutable)
+  countryCode       String?       @map("country_code")
+  originalAmount    Decimal?      @db.Decimal(10, 2) @map("original_amount")
+  originalCurrency  String?       @map("original_currency")
+  exchangeRate      Decimal?      @db.Decimal(12, 6) @map("exchange_rate")
+  chargedAmount     Decimal?      @db.Decimal(10, 2) @map("charged_amount")
+  chargedCurrency   String?       @map("charged_currency")
+  pricingSource     String?       @map("pricing_source")
+  pricingTimestamp  DateTime?     @map("pricing_timestamp")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
@@ -179,6 +189,54 @@ model PaymentWebhookEvent {
 
   @@index([paymentReference])
   @@map("payment_webhook_events")
+}
+
+model CountryCurrency {
+  id             String   @id @default(uuid()) @db.Uuid
+  countryCode    String   @unique @map("country_code")
+  countryName    String   @map("country_name")
+  currencyCode   String   @map("currency_code")
+  currencySymbol String   @map("currency_symbol")
+  currencyName   String   @map("currency_name")
+  isEnabled      Boolean  @default(true) @map("is_enabled")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("country_currencies")
+}
+
+model RegionalPlanPrice {
+  id             String   @id @default(uuid()) @db.Uuid
+  planId         String   @map("plan_id") @db.Uuid
+  plan           SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  countryCode    String   @map("country_code")
+  currencyCode   String   @map("currency_code")
+  localizedPrice Decimal  @db.Decimal(10, 2) @map("localized_price")
+  pricingSource  String   @default("manual") @map("pricing_source")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([planId, countryCode])
+  @@index([countryCode])
+  @@index([currencyCode])
+  @@map("regional_plan_prices")
+}
+
+model ExchangeRate {
+  id             String   @id @default(uuid()) @db.Uuid
+  baseCurrency   String   @map("base_currency")
+  targetCurrency String   @map("target_currency")
+  rate           Decimal  @db.Decimal(12, 6)
+  provider       String   @default("kora") @map("provider")
+  retrievedAt    DateTime @default(now()) @map("retrieved_at")
+  expiresAt      DateTime @map("expires_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([baseCurrency, targetCurrency])
+  @@index([expiresAt])
+  @@map("exchange_rates")
 }
 
 model Testimonial {

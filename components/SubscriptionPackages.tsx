@@ -1,4 +1,7 @@
+"use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { COUNTRY_CURRENCIES, DEFAULT_COUNTRY } from "@/lib/country";
 
 export type Plan = {
   id: string;
@@ -7,6 +10,10 @@ export type Plan = {
   description?: string | null;
   price: any;
   currency?: string | null;
+  localizedPrice?: string | null;
+  localizedCurrency?: string | null;
+  localizedSymbol?: string | null;
+  pricingSource?: string | null;
   durationHours: number;
   durationValue?: number | null;
   durationUnit?: string | null;
@@ -83,7 +90,60 @@ function cardStyle(name: string, isPopular?: boolean) {
   };
 }
 
-export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
+const FLAG: Record<string, string> = { KE: "🇰🇪", NG: "🇳🇬", GH: "🇬🇭", ZA: "🇿🇦", TZ: "🇹🇿", EG: "🇪🇬", CM: "🇨🇲", CI: "🇨🇮" };
+
+export default function SubscriptionPackages({ plans: initialPlans }: { plans: Plan[] }) {
+  const [country, setCountry] = useState<string>(() => {
+    if (typeof document !== "undefined") {
+      const m = document.cookie.match(/sd_country=([^;]+)/);
+      if (m) return m[1].toUpperCase();
+    }
+    return DEFAULT_COUNTRY.code;
+  });
+  const [plans, setPlans] = useState<Plan[]>(initialPlans);
+  const [loading, setLoading] = useState(false);
+  const [showSelector, setShowSelector] = useState(false);
+
+  async function fetchLocalized(cc: string) {
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/subscriptions/plans?country=${cc}`, { cache: "no-store" });
+      const j = await r.json();
+      if (j.plans) setPlans(j.plans);
+      if (j.country) {
+        setCountry(j.country);
+        document.cookie = `sd_country=${j.country}; path=/; max-age=${60 * 60 * 24 * 365}`;
+      }
+    } catch {}
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    // initial detect via API if not already localized
+    const hasLocalized = initialPlans[0] && (initialPlans[0] as any).localizedPrice;
+    if (!hasLocalized) {
+      // try to detect from browser
+      fetch(`/api/subscriptions/plans`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => {
+          if (j.country) {
+            setCountry(j.country);
+            if (j.plans) setPlans(j.plans);
+            document.cookie = `sd_country=${j.country}; path=/; max-age=${60 * 60 * 24 * 365}`;
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  function changeCountry(cc: string) {
+    setCountry(cc);
+    document.cookie = `sd_country=${cc}; path=/; max-age=${60 * 60 * 24 * 365}`;
+    fetchLocalized(cc);
+    setShowSelector(false);
+  }
+
+  const cfg = (COUNTRY_CURRENCIES as any)[country] || DEFAULT_COUNTRY;
   const sorted = [...plans].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || Number(a.price) - Number(b.price));
   const hasPlans = sorted.length > 0;
 
@@ -104,6 +164,31 @@ export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
           <p className="mt-3 text-sm md:text-[15px] leading-relaxed text-white/60">
             Unlock all premium football predictions, expert analysis and daily winning tips. Choose the plan that fits your game — cancel anytime.
           </p>
+          <button
+            onClick={() => setShowSelector((v) => !v)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/15"
+          >
+            <span>{FLAG[cfg.code] || "🌍"} {cfg.name}</span>
+            <span className="opacity-60">|</span>
+            <span>{cfg.currency}</span>
+            <span className="opacity-60">▼</span>
+          </button>
+          {showSelector && (
+            <div className="mt-3 mx-auto max-w-sm rounded-2xl bg-sd-card border border-sd-border p-3 grid grid-cols-2 gap-2 text-left">
+              {Object.values(COUNTRY_CURRENCIES).map((c: any) => (
+                <button
+                  key={c.code}
+                  onClick={() => changeCountry(c.code)}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm border ${country === c.code ? "bg-emerald-500/20 border-emerald-500/30 text-white" : "bg-sd-bg border-sd-border text-sd-muted hover:text-white"}`}
+                >
+                  <span>{FLAG[c.code] || "🌍"}</span>
+                  <span className="font-bold">{c.code}</span>
+                  <span className="text-xs opacity-60">{c.currency}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {loading && <div className="mt-2 text-xs text-white/50">Updating prices…</div>}
         </div>
 
         {/* Cards */}
@@ -116,6 +201,11 @@ export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
               const popular = !!p.isPopular;
               const badgeText = p.badge || (popular ? "Most Popular" : null);
               const benefits = p.benefits && p.benefits.length > 0 ? p.benefits : p.description ? [p.description] : [];
+              // Use localized price if available, else base
+              const displayPrice = (p as any).localizedPrice || p.price;
+              const displayCurrency = (p as any).localizedCurrency || p.currency || "KES";
+              const isConverted = (p as any).pricingSource === "converted";
+              const isManual = (p as any).pricingSource === "manual";
               return (
                 <div
                   key={p.id}
@@ -130,10 +220,10 @@ export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
                     <div className={`text-[11px] font-black tracking-[0.18em] ${style.accent}`}>{p.name.toUpperCase()}</div>
                     {p.code && <div className="text-[10px] font-mono text-white/30 tracking-widest mt-0.5">{p.code}</div>}
                     <div className="mt-4 flex items-baseline justify-center gap-1">
-                      <span className="text-3xl md:text-[2rem] font-black text-white">{formatPrice(p.price, p.currency)}</span>
+                      <span className="text-3xl md:text-[2rem] font-black text-white">{formatPrice(displayPrice, displayCurrency)}</span>
                     </div>
                     <div className="text-xs font-semibold tracking-wide text-white/50">/ {durationShort(p)}</div>
-                    <div className="text-xs text-white/40 mt-1">{durationLabel(p)} access • {p.currency || "KES"}</div>
+                    <div className="text-xs text-white/40 mt-1">{durationLabel(p)} access • {displayCurrency} {isConverted ? "• converted" : isManual ? "• manual" : ""}</div>
                     {p.description && <div className="text-xs leading-relaxed text-white/60 mt-3 line-clamp-3">{p.description}</div>}
                   </div>
 
@@ -149,19 +239,19 @@ export default function SubscriptionPackages({ plans }: { plans: Plan[] }) {
                   )}
 
                   <Link
-                    href={`/checkout/${p.id}`}
+                    href={`/checkout/${p.id}?country=${country}`}
                     className={`mt-7 block text-center rounded-full py-3.5 text-sm font-black tracking-wide transition ${style.button}`}
                   >
                     Subscribe Now
                   </Link>
-                  <div className="mt-3 text-center text-[10px] tracking-wide text-white/30">Secure via Kora • M-Pesa supported</div>
+                  <div className="mt-3 text-center text-[10px] tracking-wide text-white/30">Secure via Kora • {cfg.koraChannels?.join("/") || "mobile_money"}</div>
                 </div>
               );
             })}
           </div>
         )}
 
-        <div className="mt-6 text-center text-xs text-white/35">Prices from database • No hardcoding • Plans updated by administrators in real time</div>
+        <div className="mt-6 text-center text-xs text-white/35">Prices from database • {loading ? "Updating…" : `${FLAG[cfg.code] || ""} ${cfg.name} • ${cfg.currency}`} • Plans updated by administrators in real time</div>
       </div>
     </section>
   );
