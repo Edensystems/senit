@@ -64,10 +64,6 @@ function ExchangeRateForm({ onSaved }: { onSaved: () => void }) {
 }
 
 function BulkExchangeRates({ onSaved }: { onSaved: () => void }) {
-  return <div id="bulk" className="mt-3 text-sm text-sd-muted">Bulk: POST /api/admin/exchange-rates/bulk-update with [{`{base:"KES",target:"NGN",rate:"11.63"}`} ] — full table pending. Use single Update form above.</div>;
-}
-
-function BulkExchangeRates({ onSaved }: { onSaved: () => void }) {
   return <div id="bulk" className="mt-3 text-sm text-sd-muted">Bulk: POST /api/admin/exchange-rates/bulk-update — full table next iteration.</div>;
 }
 
