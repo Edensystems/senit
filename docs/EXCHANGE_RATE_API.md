@@ -1,33 +1,41 @@
 # Exchange Rate API — ScoreDash
 
-**Auth:** `ADMIN` via `sd_session` (`requireAdmin`), `USER` 403, anon 401
+**Admin Auth:** `ADMIN` session via `sd_session` (`requireExchangeAdmin` returns `401` if unauthenticated, `403` if non-admin).
 
-## Admin
+## Admin Endpoints
 
-### GET /api/admin/exchange-rates
-List overview: `baseCurrency`, `supportedCurrencies`, `rates[]` (`targetCurrency`, `rate`, `source` `MANUAL|AUTOMATIC`, `isActive`, `retrievedAt`), `lastUpdate`, `autoSync`
+### `GET /api/admin/exchange-rates`
+Returns overview (`baseCurrency`, `supportedCurrencies`, `configuredRates`, `lastUpdate`, `autoSync`, `currencies[]`) and active/latest configured `rates[]`.
 
-### POST /api/admin/exchange-rates
-Create single: `{baseCurrency:"KES", targetCurrency:"NGN", rate:"11.63", effectiveAt:"2026-12-16", description, isActive}` → validates `base≠target`, `rate>0` Decimal, `isFinite`, `source` manual, creates `ExchangeRate` + `ExchangeRateHistory` (previous/new, `updatedBy`), invalidates `rateCache`
+### `POST /api/admin/exchange-rates`
+Creates a manual or automatic exchange rate inside a transaction:
+- Validates `baseCurrency` and `targetCurrency` are supported and distinct.
+- Validates `rate` is a finite positive `Decimal` (`> 0`).
+- Validates `effectiveAt`.
+- Protects against duplicate active rate submissions for the same pair/date/rate (`409 DUPLICATE_RATE`).
+- Deactivates prior active rate for the pair, inserts new `ExchangeRate` + immutable `ExchangeRateHistory`, and calls `invalidateRateCache`.
 
-### PATCH /api/admin/exchange-rates/[id]
-Update `rate/isActive/description` → new `ExchangeRateHistory`, `isActive false` keeps manual row but `getExchangeRate` skips it
+### `PATCH /api/admin/exchange-rates/[id]`
+Updates `isActive`, `source` (`MANUAL` | `AUTOMATIC`), `rate`, or `description` inside a transaction, appends an immutable `ExchangeRateHistory` record, and invalidates `rateCache`.
 
-### GET /api/admin/exchange-rates/history
-`?base=KES&target=NGN` → `history[]` immutable `previousRate→newRate`, `updatedBy`, `createdAt`
+### `GET /api/admin/exchange-rates/history`
+Supports optional `?base=`, `?target=`, and `?source=` filters. Returns immutable `ExchangeRateHistory` entries (`previousRate` → `newRate`, `source`, `provider`, `updatedBy`, `description`, `createdAt`).
 
-### POST /api/admin/exchange-rates/bulk-update
-`{rates:[{baseCurrency,targetCurrency,rate,effectiveAt,description,isActive}]}` → validates all, checks duplicate `base->target` in payload, `prisma.$transaction` (all or none), creates `ExchangeRate`+`History` per row, `P2002` → `409`
+### `POST /api/admin/exchange-rates/bulk-update`
+Accepts `{ rates: [...] }` (max 20 rows). Validates all rows and checks for duplicate `base->target` pairs before executing an atomic `prisma.$transaction` that updates `ExchangeRate`, appends `ExchangeRateHistory`, and invalidates `rateCache`.
 
-### POST /api/admin/exchange-rates/sync
-`{targets:["NGN","GHS"]}` → for each `AUTOMATIC`+`isActive` fetches `exchangerate.host` (or Kora), validates, creates new `ExchangeRate` (`source AUTOMATIC`), skips `MANUAL` rows, never overwrites manual
+### `POST /api/admin/exchange-rates/sync`
+Accepts `{ autoSync?: boolean, runSync?: boolean, targets?: string[] }`.
+- Updates global `exchange_rate_auto_sync` when `autoSync` boolean is provided.
+- Syncs `AUTOMATIC` pairs from the external provider while strictly skipping any currency pair with an active `MANUAL` rate.
 
-### GET /api/admin/exchange-rates/preview?base=KES&target=NGN&rate=11.63
-Returns `plans[{name,basePrice,localizedPrice,source}]` for Silver `200→2326`, Gold `700→8141`, Platinum `2000→23260` using live `RegionalPlanPrice` manual check first
+### `GET /api/admin/exchange-rates/preview?base=KES&target=NGN&rate=11.63`
+Calculates localized subscription prices across all active DB plans (`Silver`, `Gold`, `Platinum`, etc.) with `RegionalPlanPrice` override precedence, pricing source tags (`manual_regional`, `manual_rate`, `auto_rate`, `fallback`), and `materialWarning`.
 
-## Public
+### `POST /api/admin/exchange-rates/refresh`
+Refreshes automatic rates for target currencies while skipping active `MANUAL` rates and logging `ExchangeRateHistory`.
 
-### GET /api/currency/rates
-`{rates:[{base, target, rate, symbol}]}` — only `isActive` `AUTOMATIC|MANUAL` rates, no `updatedBy`/`description`
+## Public Endpoint
 
-All responses `{success, code}` on error, `Decimal` for `rate`, never trust frontend `rate` without `>0` check.
+### `GET /api/currency/rates`
+Returns active exchange rates (`{ base, target, rate, symbol, retrievedAt }`) without exposing internal administrative fields (`updatedBy`, `description`, IDs).

@@ -40,7 +40,6 @@ export default function WinningHistory({ items }: { items: any[] }) {
               return (
                 <div key={m.id} className="rounded-2xl bg-sd-card border border-sd-border p-4">
                   <div className="text-sm font-bold truncate">{m.homeTeam} vs {m.awayTeam}</div>
-                  <div className="text-xs text-sd-muted">{m.leagueName || ""}{ko ? ` · ${ko}` : ""}</div>
                   <div className="mt-2 flex items-center justify-between">
                     {locked ? (
                       <span className="text-xs bg-zinc-700 text-zinc-300 px-2 py-1 rounded-full font-bold">VIP ONLY</span>

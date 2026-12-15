@@ -17,7 +17,6 @@ export default function DateSelector({ dates, active, onSelect }: { dates: strin
             }`}
           >
             <span className="block text-xs opacity-80">{formatDayLabelInTimezone(d, timezone, currencyLocale)}</span>
-            <span className="block">{new Date(d + "T12:00:00Z").toLocaleDateString(currencyLocale, { timeZone: timezone, day: "2-digit", month: "short" })}</span>
           </button>
         );
       })}

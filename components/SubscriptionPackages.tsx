@@ -140,14 +140,12 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
           <h2 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-white">
             Get VIP Membership
           </h2>
-          <p className="mt-3 text-sm md:text-[15px] leading-relaxed text-white/60">
-            Unlock all premium football predictions, expert analysis and daily winning tips. Choose the plan that fits your game — cancel anytime.
-          </p>
+          
           <button
             onClick={() => setShowSelector((v) => !v)}
             className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/15"
           >
-            <span>{FLAG[regional.countryCode] || "🌍"} {regional.country}</span>
+            <span>{regional.country || "🌍"}</span>
             <span className="opacity-60">|</span>
             <span>{regional.currency}</span>
             <span className="opacity-60">▼</span>
@@ -202,17 +200,14 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
                   )}
                   <div className="text-center">
                     <div className={`text-[11px] font-black tracking-[0.18em] ${style.accent}`}>{p.name.toUpperCase()}</div>
-                    {p.code && <div className="text-[10px] font-mono text-white/30 tracking-widest mt-0.5">{p.code}</div>}
-                    <div className="mt-4 flex items-baseline justify-center gap-1">
-                      <span className="text-3xl md:text-[2rem] font-black text-white">{formatCurrency(displayPrice, displayCurrency)}</span>
+                    <div className="mt-3 flex items-baseline justify-center gap-1">
+                      <span className="text-3xl md:text-[1rem] font-black text-white">{formatCurrency(displayPrice, displayCurrency)} / {durationShort(p)}</span>
                     </div>
-                    <div className="text-xs font-semibold tracking-wide text-white/50">/ {durationShort(p)}</div>
-                    <div className="text-xs text-white/40 mt-1">{durationLabel(p)} access • {displayCurrency} {isConverted ? "• converted" : isManual ? "• manual" : ""}</div>
-                    {p.description && <div className="text-xs leading-relaxed text-white/60 mt-3 line-clamp-3">{p.description}</div>}
+                    
                   </div>
 
                   {benefits.length > 0 && (
-                    <ul className="mt-6 space-y-3 flex-1">
+                    <ul className="mt-4 space-y-3 flex-1">
                       {benefits.map((b, i) => (
                         <li key={i} className="flex gap-3 text-sm leading-relaxed text-white/80">
                           <span className={`mt-1 h-1.5 w-1.5 rounded-full flex-shrink-0 ${popular ? "bg-amber-400" : p.name.toLowerCase() === "platinum" ? "bg-emerald-400" : "bg-white/60"}`} />
@@ -228,14 +223,13 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
                   >
                     Subscribe Now
                   </Link>
-                  <div className="mt-3 text-center text-[10px] tracking-wide text-white/30">Secure via Kora • {regional.paymentMethods.join("/") || "Not available"}</div>
+                  <div className="mt-3 text-center text-[10px] tracking-wide text-white/30">Secure Payment • {regional.paymentMethods.join("/") || "Not available"}</div>
                 </div>
               );
             })}
           </div>
         )}
 
-        <div className="mt-6 text-center text-xs text-white/35">Prices from database • {loading ? "Updating…" : `${FLAG[regional.countryCode] || ""} ${regional.country} • ${regional.currency}`} • Plans updated by administrators in real time</div>
       </div>
     </section>
   );

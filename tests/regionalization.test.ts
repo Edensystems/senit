@@ -1,12 +1,16 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { resolveRegionalContext, lookupIpCountry } from "@/lib/geo/geo.service";
 import { getRegionalConfig } from "@/lib/geo/country-config";
-import { roundCurrency, formatCurrency, convertPrice, getLocalizedPlanPrice } from "@/lib/currency.service";
+import { roundCurrency, formatCurrency, convertPrice, getLocalizedPlanPrice, invalidateRateCache } from "@/lib/currency.service";
 import { normalizeInternationalPhone, validateInternationalPhone } from "@/lib/phone";
 import { registerSchema, initializePaymentSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
 import * as authLib from "@/lib/auth";
 import Decimal from "decimal.js";
+
+beforeEach(() => {
+  invalidateRateCache();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -160,11 +164,14 @@ describe("M14 payment config & snapshot immutability", () => {
     }) as any);
 
     // 2. Exchange rate for KES -> NGN
-    vi.spyOn(prisma.exchangeRate, "findFirst").mockResolvedValue({
-      rate: new Decimal("11.63"),
-      provider: "manual",
-      retrievedAt: new Date(),
-    } as any);
+    vi.spyOn(prisma.exchangeRate, "findMany").mockResolvedValue([
+      {
+        rate: new Decimal("11.63"),
+        source: "MANUAL",
+        provider: "manual",
+        retrievedAt: new Date(),
+      },
+    ] as any);
 
     const ngSilver = await getLocalizedPlanPrice(silver, "NG");
     expect(ngSilver.source).toBe("manual");

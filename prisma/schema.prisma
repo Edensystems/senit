@@ -267,6 +267,14 @@ model ExchangeRateHistory {
   @@map("exchange_rate_history")
 }
 
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
 model Testimonial {
   id           String   @id @default(uuid()) @db.Uuid
   userName     String   @map("user_name")

@@ -1,29 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getExchangeRate } from "@/lib/currency.service";
-function requireAdmin(s: any) {
-  if (!s) throw Object.assign(new Error("Unauthorized"), { status: 401 });
-  if (s.role !== "ADMIN") throw Object.assign(new Error("Forbidden"), { status: 403 });
-}
+import { fetchExternalExchangeRate, invalidateRateCache } from "@/lib/currency.service";
+import { requireExchangeAdmin } from "@/lib/exchange-rate-helpers";
+
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  try { requireAdmin(session); } catch (e: any) { return NextResponse.json({ error: e.message }, { status: e.status || 403 }); }
+  const auth = await requireExchangeAdmin();
+  if (!auth.ok) return auth.response;
+
   const body = await req.json().catch(() => ({}));
   const targets: string[] = body.targets || ["NGN", "GHS", "ZAR", "TZS", "EGP", "XAF", "XOF"];
   const results: any[] = [];
-  for (const cur of targets) {
+  for (const rawCur of targets) {
+    const cur = String(rawCur).toUpperCase();
     try {
-      const fx = await getExchangeRate("KES", cur);
-      if (fx) {
-        results.push({ target: cur, rate: fx.rate.toString(), provider: fx.provider });
-        // persist via getExchangeRate already does; ensure expiresAt
-        await prisma.exchangeRate.create({
-          data: { baseCurrency: "KES", targetCurrency: cur, rate: fx.rate.toString() as any, provider: fx.provider, retrievedAt: fx.retrievedAt, expiresAt: new Date(Date.now() + 6 * 3600 * 1000) },
-        }).catch(() => {});
+      // M5: Never overwrite active MANUAL rates
+      const existingManual = await prisma.exchangeRate.findFirst({
+        where: { baseCurrency: "KES", targetCurrency: cur, isActive: true, source: "MANUAL" },
+        orderBy: { retrievedAt: "desc" },
+      });
+      if (existingManual) {
+        results.push({ target: cur, rate: existingManual.rate.toString(), provider: existingManual.provider, skippedManual: true });
+        continue;
       }
-    } catch (e: any) { results.push({ target: cur, error: e.message }); }
+
+      const fx = await fetchExternalExchangeRate("KES", cur);
+      if (fx) {
+        const prevAuto = await prisma.exchangeRate.findFirst({
+          where: { baseCurrency: "KES", targetCurrency: cur, isActive: true, source: "AUTOMATIC" },
+          orderBy: { retrievedAt: "desc" },
+        });
+        await prisma.$transaction(async (tx) => {
+          if (prevAuto) {
+            await tx.exchangeRate.updateMany({
+              where: { baseCurrency: "KES", targetCurrency: cur, isActive: true, source: "AUTOMATIC" },
+              data: { isActive: false, expiresAt: new Date() },
+            });
+          }
+          const created = await tx.exchangeRate.create({
+            data: {
+              baseCurrency: "KES",
+              targetCurrency: cur,
+              rate: fx.rate.toString() as any,
+              source: "AUTOMATIC",
+              provider: fx.provider,
+              effectiveAt: fx.retrievedAt,
+              retrievedAt: fx.retrievedAt,
+              expiresAt: new Date(Date.now() + 6 * 3600 * 1000),
+              isActive: true,
+              updatedBy: auth.session.userId,
+              description: "Manual trigger of automatic refresh",
+            },
+          });
+          await tx.exchangeRateHistory.create({
+            data: {
+              exchangeRateId: created.id,
+              baseCurrency: "KES",
+              targetCurrency: cur,
+              previousRate: prevAuto?.rate ?? null,
+              newRate: fx.rate.toString() as any,
+              source: "AUTOMATIC",
+              provider: fx.provider,
+              updatedBy: auth.session.userId,
+              description: "Manual trigger of automatic refresh",
+            },
+          });
+        });
+        invalidateRateCache("KES", cur);
+        results.push({ target: cur, rate: fx.rate.toString(), provider: fx.provider });
+      }
+    } catch (e: any) {
+      results.push({ target: cur, error: e.message });
+    }
   }
-  console.info("[audit] exchange_rates_refresh admin=%s", session!.userId);
+  console.info("[audit] exchange_rates_refresh admin=%s", auth.session.userId);
   return NextResponse.json({ success: true, refreshed: results });
 }
