@@ -13,6 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/regional-pricing", label: "Regional Pricing" },
     { href: "/admin/exchange-rates", label: "Exchange Rates" },
     { href: "/admin/regional-settings", label: "Regional Settings" },
+    { href: "/admin/payment-settings", label: "Payment Settings" },
     { href: "/admin/users", label: "Users" },
     { href: "/admin/payments", label: "Payments" },
     { href: "/admin/subscriptions", label: "Subscriptions" },

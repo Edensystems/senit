@@ -78,7 +78,8 @@ export const testimonialSchema = z.object({
 
 export const initializePaymentSchema = z.object({
   planId: z.string().uuid(),
-  phoneNumber: z.string().trim().min(7).max(20),
+  phoneNumber: z.string().trim().min(7).max(20).optional().or(z.literal("")),
   countryCode: z.string().trim().length(2).optional().transform((v) => (v ? v.toUpperCase() : v)),
   paymentMethod: z.string().trim().max(32).optional(),
+  provider: z.enum(["KORA", "PAYSTACK"]).optional(),
 });

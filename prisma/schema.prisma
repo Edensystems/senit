@@ -35,15 +35,19 @@ enum SubscriptionStatus {
 enum PaymentStatus {
   INITIATED
   PENDING
+  PROCESSING
   SUCCESSFUL
   FAILED
+  ABANDONED
   CANCELLED
+  REVERSED
   REFUNDED
   EXPIRED
 }
 
 enum PaymentProvider {
   KORA
+  PAYSTACK
 }
 
 model User {
@@ -153,10 +157,13 @@ model Payment {
   reference         String        @unique
   providerReference String?       @map("provider_reference")
   amount            Decimal       @db.Decimal(10, 2)
+  amountInSubunits  Int?          @map("amount_in_subunits")
   currency          String        @default("KES")
   paymentMethod     String?       @map("payment_method")
+  paymentChannel    String?       @map("payment_channel")
   phoneNumber       String?       @map("phone_number")
   status            PaymentStatus @default(INITIATED)
+  verificationStatus String?      @map("verification_status")
   checkoutUrl       String?       @map("checkout_url")
   providerResponse  Json?         @map("provider_response")
   paidAt            DateTime?     @map("paid_at")
@@ -170,13 +177,19 @@ model Payment {
   chargedCurrency   String?       @map("charged_currency")
   pricingSource     String?       @map("pricing_source")
   pricingTimestamp  DateTime?     @map("pricing_timestamp")
+  pricingSnapshot   Json?         @map("pricing_snapshot")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
   subscription Subscription?
 
+  @@unique([provider, providerReference])
   @@index([userId])
   @@index([status])
+  @@index([provider])
+  @@index([countryCode])
+  @@index([currency])
+  @@index([createdAt])
   @@map("payments")
 }
 
@@ -207,6 +220,24 @@ model CountryCurrency {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("country_currencies")
+}
+
+model CountryPaymentConfig {
+  id                  String           @id @default(uuid()) @db.Uuid
+  countryCode         String           @unique @map("country_code")
+  countryName         String           @map("country_name")
+  koraEnabled         Boolean          @default(true) @map("kora_enabled")
+  paystackEnabled     Boolean          @default(false) @map("paystack_enabled")
+  defaultProvider     PaymentProvider? @map("default_provider")
+  koraChannels        Json             @default("[]") @map("kora_channels")
+  paystackChannels    Json             @default("[]") @map("paystack_channels")
+  supportedCurrencies Json             @default("[]") @map("supported_currencies")
+  restrictions        Json?
+  updatedBy           String?          @map("updated_by") @db.Uuid
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  @@map("country_payment_configs")
 }
 
 model RegionalPlanPrice {

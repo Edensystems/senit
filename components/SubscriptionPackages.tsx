@@ -210,7 +210,7 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
                     <ul className="mt-4 space-y-3 flex-1">
                       {benefits.map((b, i) => (
                         <li key={i} className="flex gap-3 text-sm leading-relaxed text-white/80">
-                          <span className={`mt-1 h-1.5 w-1.5 rounded-full flex-shrink-0 ${popular ? "bg-amber-400" : p.name.toLowerCase() === "platinum" ? "bg-emerald-400" : "bg-white/60"}`} />
+                          <span className={`self-center h-1.5 w-1.5 rounded-full flex-shrink-0 ${popular ? "bg-amber-400" : p.name.toLowerCase() === "platinum" ? "bg-emerald-400" : "bg-white/60"}`} />
                           <span>{b}</span>
                         </li>
                       ))}

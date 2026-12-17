@@ -9,6 +9,9 @@ export async function GET(req: NextRequest) {
   try { requireAdmin(session); } catch (e: any) { return NextResponse.json({ error: e.message }, { status: e.status || 403 }); }
 
   const status = req.nextUrl.searchParams.get("status");
+  const provider = req.nextUrl.searchParams.get("provider");
+  const country = req.nextUrl.searchParams.get("country");
+  const currency = req.nextUrl.searchParams.get("currency");
   const q = req.nextUrl.searchParams.get("q");
   const userQ = req.nextUrl.searchParams.get("user");
   const from = req.nextUrl.searchParams.get("from");
@@ -16,6 +19,9 @@ export async function GET(req: NextRequest) {
 
   const where: any = {};
   if (status) where.status = status;
+  if (provider && (provider === "KORA" || provider === "PAYSTACK")) where.provider = provider;
+  if (country) where.countryCode = country.toUpperCase();
+  if (currency) where.currency = currency.toUpperCase();
   if (from || to) {
     where.createdAt = {};
     if (from) where.createdAt.gte = new Date(from);

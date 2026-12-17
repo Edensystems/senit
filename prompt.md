@@ -1,578 +1,408 @@
-# SYSTEM PROMPT: SCOREDASH — ADMIN EXCHANGE RATE MANAGEMENT AND CURRENCY CONVERSION CONTROL
+# CODEX SYSTEM PROMPT: Redesign ScoreDash Checkout UI Using the Attached Reference Image
 
-## ROLE
+## Role
 
-Act as a Senior Full-Stack Engineer, FinTech Architect, Database Engineer, and UI/UX Designer.
+Act as a senior UI/UX engineer and full-stack payment integration engineer.
 
-Implement a comprehensive Exchange Rate Management module inside the existing ScoreDash admin dashboard.
+Redesign the existing ScoreDash subscription checkout page using the attached image as the primary visual reference.
 
-The feature must integrate with the existing:
-- Global geolocation service.
-- Country and currency configuration.
-- Subscription pricing engine.
-- Regional pricing overrides.
-- Kora payment integration.
-- Payment records.
-- Admin authentication and authorization.
+This is a UI and interaction enhancement to the existing payment system. Preserve all existing Kora and Paystack integrations, payment orchestration, country-specific gateway configuration, localized pricing, and subscription functionality.
 
-Do not build a separate currency conversion system.
+**Reference image:** Use the image attached to this conversation as the design reference. Inspect it before implementation.
 
-Extend the existing centralized currency and pricing services.
+## 1. Design Objective
 
-Use minimal diffs and preserve all existing functionality.
+Recreate the visual structure and interaction style of the reference image.
 
----
+The entire checkout experience must be contained inside **one unified checkout card**, rather than displaying separate disconnected cards for payment methods, subscription plans, and payment actions.
 
-# M0 — AUDIT EXISTING IMPLEMENTATION
+### Visual design requirements
 
-Inspect the repository and identify:
+Use:
 
-1. Existing exchange-rate service.
-2. Existing ExchangeRate database model.
-3. Existing currency conversion logic.
-4. Existing regional pricing overrides.
-5. Existing subscription plan pricing.
-6. Existing country configuration.
-7. Existing Kora payment integration.
-8. Existing admin dashboard architecture.
-9. Existing audit logging functionality.
+- Dark charcoal/near-black background.
+- One large rounded checkout container.
+- Subtle border around the main card.
+- Emerald-green accent color.
+- Blue-highlighted active payment selections where appropriate.
+- Muted gray inactive selections.
+- Rounded subscription plan selection rows.
+- Clear typography and spacing.
+- Prominent Pay Now button.
+- Subtle hover, focus, and selected states.
+- Responsive layout for desktop, tablet, and mobile.
 
-Determine which components can be reused.
+Follow the reference image's visual hierarchy:
 
-Do not duplicate existing models or services.
+1. Select Payment Method heading.
+2. Payment gateway selection.
+3. Available payment channels.
+4. Subscription plan selection.
+5. Selected subscription summary.
+6. Phone number field when required.
+7. Pay Now button.
+8. Payment security and instruction text.
 
-Document findings in:
+Do not reproduce the screenshot's sample prices or plan names as hard-coded values. Use the actual subscription plans and regional prices retrieved from ScoreDash.
 
-`docs/EXCHANGE_RATE_MANAGEMENT.md`
+## 2. Unified Checkout Card
 
----
+Create one main checkout container.
 
-# M1 — ADMIN DASHBOARD NAVIGATION
+Everything must be visually grouped inside it:
 
-Add a new navigation item to the existing admin dashboard:
+- Payment gateway selection.
+- Payment channel selection.
+- Subscription plan selection.
+- Selected plan price.
+- Phone number input when required.
+- Pay Now button.
+- Payment instructions.
 
-**Exchange Rates**
+Do not create separate outer cards for each section.
 
-Suggested route:
+The individual selectable options can use smaller rounded surfaces inside the main card.
 
-`/admin/exchange-rates`
+## 3. Payment Gateway Selection
 
-Use the existing admin layout, navigation, authentication, permissions and styling.
+Display the payment gateways available to the user based on the administrator's country-specific configuration.
 
-The page should have four main sections:
+Examples:
 
-1. Exchange Rate Overview.
-2. Update Exchange Rates.
-3. Currency Conversion Preview.
-4. Exchange Rate History.
+- Paystack.
+- Kora.
 
-Create a clean, professional financial-management interface.
+Only display gateways that are:
+- Enabled by the administrator for the user's selected country.
+- Supported by the provider for the applicable transaction.
+- Properly configured and available.
 
-Maintain the existing ScoreDash dark visual identity with emerald-green accents.
+Use selectable gateway options.
 
-The interface must be responsive.
+The active gateway must have a clearly visible selected state.
 
----
+If only one gateway is available, select it automatically.
 
-# M2 — EXCHANGE RATE OVERVIEW
+If multiple gateways are available, allow the user to switch between them.
 
-At the top of the page, display dashboard summary cards:
+When the gateway changes, refresh the available payment channels and any provider-specific requirements.
 
-- Base currency.
-- Number of supported currencies.
-- Number of configured exchange rates.
-- Last exchange-rate update.
-- Automatic conversion status.
+Do not allow a previously selected channel to remain active if it is not supported by the newly selected gateway.
 
-Use KES as the initial base currency unless the existing implementation specifies otherwise.
+## 4. Payment Channels Below Each Gateway
+
+Immediately below the selected payment gateway, display its available payment channels.
+
+For example, depending on country and actual provider capabilities:
+
+**Paystack**
+- Card
+- Mobile Money
+- Bank Transfer
+- USSD
+
+**Kora**
+- Card
+- Mobile Money
+- Bank Transfer
+- Other supported channels.
+
+These are examples, not hard-coded availability.
+
+Retrieve the actual channels from the existing provider and country configuration services.
+
+### Channel selection behavior
+
+- If only one channel is available, automatically select it.
+- If multiple channels are available, automatically select the first available channel.
+- Clearly highlight the active channel.
+- Allow users to select another available channel.
+- Ensure only one channel is active at a time for a given checkout selection.
+- Update the checkout form whenever the selected channel changes.
+
+Use compact rounded selection chips or buttons.
+
+The selected channel should have a clear visual distinction from inactive channels.
+
+Do not display unavailable or unsupported channels.
+
+If the gateway changes, load the new gateway's channels and automatically select the first available channel.
+
+## 5. Subscription Plan Selection
+
+Display all subscription plans inside the same main checkout card.
+
+Use the existing subscription plan records and country-specific pricing engine.
+
+Each plan should appear as a full-width selectable row.
+
+Each row must display:
+
+- Plan name.
+- Subscription duration.
+- Localized price.
+- Currency.
+
+Use the reference image's style:
+
+- Rounded rectangular plan rows.
+- Subtle dark-gray background for inactive plans.
+- Emerald-green border and suitable highlighted background for the selected plan.
+- Price aligned to the right.
+- Clear typography.
+
+If there is a recommended plan, use a subtle label without making the layout cluttered.
+
+### Selection behavior
+
+- Automatically select the existing default plan if one is configured.
+- Otherwise select the first available plan.
+- Allow the user to switch plans.
+- Update the selected plan summary and price immediately.
+- Never calculate or hard-code plan prices in the frontend.
+
+All amounts must come from the authoritative backend pricing service.
+
+## 6. Selected Subscription Summary
+
+Below the subscription options, display a clear summary of the currently selected plan.
+
+For example:
+
+GET 7-DAY SUBSCRIPTION FOR KES 700
+
+The text must update dynamically when the user selects another plan.
+
+Display the correct localized currency and amount.
+
+Do not use hard-coded currency symbols or prices.
+
+## 7. Conditional Phone Number Input
+
+This is a mandatory functional requirement.
+
+When the selected payment gateway and channel require a customer phone number, display an editable phone number field immediately before the Pay Now button.
 
 Example:
 
-Base currency: KES
+**Phone Number**
 
-Configured rates:
+[ +254 7XX XXX XXX ]
 
-KES → NGN
-KES → GHS
-KES → ZAR
-KES → TZS
-KES → USD
+### Requirements
 
-Display the actual stored values from the database.
+1. Automatically prefill the field using the user's saved phone number, where available.
+2. If no phone number exists, display an appropriate empty input.
+3. Allow the customer to edit the number.
+4. Allow the customer to enter a different number from the one used during registration.
+5. Preserve the edited number while the user remains on the checkout page.
+6. Validate the number using the selected country and appropriate international phone-number rules.
+7. Display the country calling code and allow editing where appropriate.
+8. Provide clear validation errors.
+9. Do not force a phone number for channels that do not require one.
 
-Do not hardcode exchange-rate values.
+### Critical phone number handling
 
-Each currency should show:
+The phone number entered in the checkout field is the authoritative number for that payment attempt.
 
+When the user clicks Pay Now:
+
+- Read the current edited phone number from the checkout form.
+- Validate it on the frontend.
+- Submit it to the backend.
+- Validate and normalize it again on the backend.
+- Pass that exact validated number to the selected provider using the provider's documented phone-number field.
+- Do not silently replace it with the user's registration phone number.
+- Do not silently replace it with a previously saved number.
+
+If the selected provider or channel requires a phone number but none is supplied, prevent payment initialization and show a clear validation message.
+
+If the provider does not support passing a phone number for a particular channel, do not invent an API parameter. Follow its official integration requirements.
+
+### Dynamic field behavior
+
+The phone number field must react to gateway and channel selection.
+
+Examples:
+
+- Selected channel requires a phone number: display the field.
+- Selected channel does not require a phone number: hide the field unless another documented requirement applies.
+- User switches to another channel: reevaluate the requirement.
+- User switches to another gateway: reevaluate the requirement.
+
+Do not clear a customer's manually entered number unnecessarily when switching between channels that share the same phone-number requirement.
+
+## 8. Pay Now Button
+
+Display one prominent Pay Now button below the selected plan summary and any required phone number field.
+
+The button should:
+
+- Be visually prominent.
+- Use a gradient inspired by the reference image, such as blue-to-purple.
+- Have rounded corners.
+- Provide hover and active states.
+- Display a loading state during payment initialization.
+- Prevent duplicate submissions.
+- Be disabled when required information is invalid or missing.
+
+When clicked:
+
+1. Validate the selected gateway.
+2. Validate the selected payment channel.
+3. Validate the subscription plan.
+4. Validate the phone number if required.
+5. Submit the selected values to the backend.
+6. Let the backend independently validate all payment configuration and pricing.
+7. Initialize the payment with the selected provider.
+8. Follow the provider's appropriate checkout or payment authorization flow.
+
+The payment request must include the currently selected:
+- Provider.
+- Channel.
+- Subscription plan.
 - Country.
-- Currency code.
-- Currency symbol.
-- Current exchange rate.
-- Pricing source.
-- Last updated.
-- Status.
+- Currency.
+- Validated phone number, when applicable.
 
----
+The frontend must never determine the final payment amount.
 
-# M3 — MANUAL EXCHANGE RATE UPDATE FORM
+## 9. Payment Instructions
 
-Create a professional form titled:
+Below Pay Now, display concise contextual payment instructions.
 
-**Update Exchange Rate**
+Examples:
 
-The administrator must be able to update exchange rates manually.
+For a supported mobile-money STK push flow:
 
-## Form fields
+"Secure payment via [Provider]. You will receive a payment request on your selected phone number."
 
-1. Base currency.
-2. Target currency.
-3. Exchange rate.
-4. Effective date.
-5. Optional description or reason.
-6. Active/inactive status.
+For card payments:
 
-Example:
+"Secure card payment processed by [Provider]."
 
-Base currency: KES
+For bank transfers:
 
-Target currency: NGN
+"Follow the secure payment instructions provided by [Provider]."
 
-Exchange rate: 11.63
+Instructions must dynamically reflect the selected provider and channel.
 
-Description: Updated regional conversion rate.
+Do not promise an STK push or a particular payment flow unless the selected provider and channel actually support it.
 
-This means:
+## 10. Responsive Design
 
-1 KES = 11.63 NGN.
+Desktop:
+- Main checkout card centered.
+- Reasonable maximum width.
+- Comfortable spacing.
+- Plan rows displayed full width.
 
-If the base Silver price is KES 200:
+Mobile:
+- Main card occupies available screen width.
+- Avoid horizontal overflow.
+- Payment gateway options wrap or scroll appropriately.
+- Channel options wrap into additional rows.
+- Plan prices remain visible and aligned.
+- Phone number input occupies full available width.
+- Pay Now button occupies full width.
 
-200 × 11.63 = NGN 2,326.
+Maintain touch-friendly selection controls.
 
-The conversion direction must always be explicit.
+## 11. State Management and Integration
 
-Never assume that an entered rate means the inverse conversion.
+Use the application's existing frontend state-management conventions.
 
-## Form validation
+Maintain a consistent checkout state containing:
 
-Validate:
+- Selected gateway.
+- Available gateways.
+- Selected channel.
+- Available channels.
+- Selected subscription plan.
+- Current localized price.
+- Phone number.
+- Phone number requirement.
+- Checkout loading state.
+- Validation errors.
 
-- Both currencies exist.
-- Base and target currencies are different.
-- Exchange rate is positive.
-- Exchange rate is a valid decimal.
-- Effective date is valid.
-- No duplicate active rate exists for the same currency pair and effective period.
+Whenever gateway or channel selection changes, recompute the dependent checkout requirements.
 
-Reject zero, negative, NaN and infinite values.
+Avoid unnecessary page reloads.
 
-Use decimal arithmetic.
+Do not duplicate country detection, payment configuration, exchange-rate conversion, or subscription pricing logic.
 
-## Form actions
+Use the existing backend APIs and services.
 
-Provide:
+## 12. Backend and Payment Integrity
 
-- Save Exchange Rate.
-- Cancel.
-- Preview Conversion.
+This redesign must not weaken payment security.
 
-Before saving, show a confirmation containing:
+The backend must independently verify:
 
-- Base currency.
-- Target currency.
-- Entered exchange rate.
-- Effective date.
-- Estimated impact on subscription prices.
+- Gateway is enabled for the selected country.
+- Channel is enabled and supported.
+- Plan exists and is available.
+- User is authorized to purchase.
+- Currency is supported.
+- Price is calculated by the existing pricing engine.
+- Phone number is valid when required.
 
-The administrator must explicitly confirm the update.
+The backend must not trust the frontend's submitted amount, currency, country, provider status, or plan price.
 
----
+Continue using the existing payment verification, webhook, idempotency, and subscription activation systems.
 
-# M4 — BULK EXCHANGE RATE MANAGEMENT
+Preserve immutable transaction snapshots.
 
-Add an option:
+## 13. Testing Requirements
 
-**Manage Multiple Currencies**
+Test the following scenarios:
 
-Allow the administrator to update several target currencies in one operation.
-
-Example:
-
-| Base | Target | Exchange Rate |
-|---|---|---:|
-| KES | NGN | 11.63 |
-| KES | GHS | 0.09 |
-| KES | ZAR | 0.12 |
-| KES | TZS | 20.00 |
-| KES | USD | 0.0077 |
-
-These are illustrative values only. Do not seed them as real exchange rates.
-
-The form must support:
-
-- Adding currency rows.
-- Removing currency rows.
-- Editing rates.
-- Validating all rows.
-- Previewing all conversions.
-- Saving the updates together.
-
-Use a database transaction so a failed bulk update does not leave partially updated exchange rates.
-
----
-
-# M5 — AUTOMATIC AND MANUAL RATE MANAGEMENT
-
-Support two exchange-rate sources:
-
-1. AUTOMATIC.
-2. MANUAL.
-
-Each exchange rate must record its source.
-
-## Automatic mode
-
-When automatic mode is enabled:
-
-- Retrieve rates from the configured exchange-rate provider.
-- Validate the response.
-- Update the database.
-- Record provider information.
-- Record retrieval timestamp.
-- Record the previous rate.
-- Handle provider failures safely.
-
-## Manual mode
-
-When manual mode is enabled:
-
-- Use the administrator-entered rate.
-- Do not overwrite it during automatic synchronization.
-- Preserve the previous rate in exchange-rate history.
-
-## Priority
-
-Apply the following precedence:
-
-1. Active administrator-defined country-specific subscription price.
-2. Active manually configured exchange rate.
-3. Valid automatically retrieved exchange rate.
-4. Explicitly configured fallback pricing.
-
-The admin must be able to change the source for individual currency pairs.
-
-Provide a global automatic synchronization toggle and per-currency-pair source controls.
-
-Do not silently replace manual rates with automatic rates.
-
----
-
-# M6 — SUBSCRIPTION PRICE IMPACT PREVIEW
-
-This is an important feature.
-
-Whenever an administrator updates an exchange rate, automatically calculate the impact on all subscription plans using automatic conversion.
-
-Example:
-
-Base Silver:
-KES 200
-
-Exchange rate:
-1 KES = 11.63 NGN
-
-Localized Silver:
-NGN 2,326
-
-Base Gold:
-KES 700
-
-Localized Gold:
-NGN 8,141
-
-Base Platinum:
-KES 2,000
-
-Localized Platinum:
-NGN 23,260
-
-Display a preview table:
-
-| Plan | Base Price | Localized Price |
-|---|---:|---:|
-| Silver | KES 200 | NGN 2,326 |
-| Gold | KES 700 | NGN 8,141 |
-| Platinum | KES 2,000 | NGN 23,260 |
-
-Use the actual database subscription plans.
-
-Do not hardcode these plans or amounts.
-
-Clearly identify pricing sources:
-
-- Manual regional price.
-- Manual exchange rate.
-- Automatic exchange rate.
-
-Manually overridden regional prices must remain unchanged.
-
-Provide a clear warning when an exchange-rate update will materially change displayed subscription prices.
-
----
-
-# M7 — DATABASE AND HISTORY MANAGEMENT
-
-Inspect the existing ExchangeRate model.
-
-Extend it only where necessary.
-
-The exchange-rate record should support:
-
-- id
-- baseCurrency
-- targetCurrency
-- rate
-- source
-- provider
-- effectiveAt
-- retrievedAt
-- expiresAt
-- updatedBy
-- description
-- isActive
-- createdAt
-- updatedAt
-
-Create a historical record whenever a rate changes.
-
-Do not overwrite the only copy of an existing rate.
-
-Preserve:
-
-- Previous rate.
-- New rate.
-- Administrator who made the change.
-- Timestamp.
-- Reason for change.
-- Update source.
-
-If a separate history table is needed, create it safely.
-
-Suggested model:
-
-`ExchangeRateHistory`
-
-Historical exchange rates must be immutable.
-
----
-
-# M8 — EXCHANGE RATE API
-
-Implement APIs following the existing application conventions.
-
-Suggested endpoints:
-
-ADMIN:
-
-GET `/api/admin/exchange-rates`
-
-POST `/api/admin/exchange-rates`
-
-PATCH `/api/admin/exchange-rates/[id]`
-
-GET `/api/admin/exchange-rates/history`
-
-POST `/api/admin/exchange-rates/bulk-update`
-
-POST `/api/admin/exchange-rates/sync`
-
-GET `/api/admin/exchange-rates/preview`
-
-All management endpoints must require administrator authorization.
-
-PUBLIC:
-
-GET `/api/currency/rates`
-
-The public endpoint should expose only the currency information needed for pricing.
-
-Never expose internal administrative details.
-
-Validate all requests server-side.
-
-Use consistent JSON responses.
-
----
-
-# M9 — INTEGRATE WITH THE GLOBAL PRICING ENGINE
-
-After a successful exchange-rate update:
-
-1. Save the new rate.
-2. Preserve its history.
-3. Update the active pricing configuration.
-4. Invalidate relevant pricing caches.
-5. Refresh localized subscription prices.
-6. Make updated prices available to new checkout sessions.
-
-Do not modify existing pending payment snapshots.
-
-Do not modify completed payment records.
-
-Do not retroactively change existing subscriptions.
-
-Do not modify manually overridden regional prices.
-
-A change in exchange rates must affect only prices that use automatic conversion.
-
-Ensure all calculations happen server-side.
-
----
-
-# M10 — ADMIN AUDIT AND SECURITY
-
-Only authorized administrators can modify exchange rates.
-
-Implement:
-
-- Role-based access control.
-- Input validation.
-- Audit logging.
-- Rate update confirmation.
-- Historical records.
-- Protection against unauthorized modification.
-- Protection against duplicate submissions.
-
-Never trust exchange rates submitted by frontend code without validation.
-
-Do not expose database credentials or payment secrets.
-
-All financial calculations must use appropriate decimal precision.
-
----
-
-# M11 — AUTOMATED TESTING
-
-Test:
-
-## Manual rate updates
-
-- Valid rate update.
-- Zero rate rejection.
-- Negative rate rejection.
-- Invalid currency rejection.
-- Duplicate rate handling.
-- Historical record creation.
-- Admin authorization.
-
-## Bulk updates
-
-- Multiple valid currency updates.
-- Invalid row handling.
-- Transaction rollback.
-- Duplicate currency pair handling.
-
-## Automatic conversion
-
-- Correct conversion.
-- Correct currency rounding.
-- Manual regional override precedence.
-- Manual rate protection.
-- Automatic rate synchronization.
-- Stale rate handling.
-
-## Subscription integration
-
-- Silver localized pricing.
-- Gold localized pricing.
-- Platinum localized pricing.
-- Rate update refreshes automatic prices.
-- Manual regional prices remain unchanged.
-- Existing payment snapshots remain unchanged.
-- Historical payments remain unchanged.
-
-## Security
-
-- Normal user cannot update exchange rates.
-- Unauthenticated visitor cannot update exchange rates.
-- Admin can update rates.
-- Invalid requests are rejected.
-
----
-
-# M12 — DOCUMENTATION AND DEPLOYMENT
-
-Create or update:
-
-`docs/EXCHANGE_RATE_MANAGEMENT.md`
-
-`docs/EXCHANGE_RATE_API.md`
-
-`docs/EXCHANGE_RATE_TEST_REPORT.md`
-
-Document:
-
-- Database structure.
-- Manual rate management.
-- Automatic synchronization.
-- Pricing conversion rules.
-- Regional overrides.
-- Cache invalidation.
-- Admin permissions.
-- Deployment requirements.
-
-Before deployment:
-
-1. Run type checking.
-2. Run linting.
-3. Run unit tests.
-4. Run integration tests.
-5. Run production build.
-6. Review migrations.
-7. Verify Railway environment configuration.
-8. Deploy.
-9. Verify admin access.
-10. Verify a manual rate update.
-11. Verify localized pricing refresh.
-
-Do not reset the production database.
-
----
-
-# MILESTONE EXECUTION
-
-M0 — Audit existing currency architecture.
-
-M1 — Build admin exchange-rate dashboard.
-
-M2 — Implement manual exchange-rate form.
-
-M3 — Implement bulk rate updates.
-
-M4 — Implement automatic/manual rate controls.
-
-M5 — Implement subscription impact preview.
-
-M6 — Implement exchange-rate history.
-
-M7 — Integrate with global pricing service.
-
-M8 — Implement security and automated tests.
-
-M9 — Deploy and verify.
-
-Do not skip milestone gates.
-
-Use minimal diffs and preserve existing functionality.
-
-FINAL DIRECTIVE:
-
-Build a professional Exchange Rate Management module that gives ScoreDash administrators complete control over currency conversion.
-
-An administrator must be able to update the KES-to-NGN exchange rate, preview the impact on Silver, Gold and Platinum subscriptions, confirm the update, and have all automatically converted regional prices refresh throughout ScoreDash.
-
-Manual regional pricing overrides must remain untouched.
-
-Existing payment records and pending checkout snapshots must never be recalculated.
-
-Start with M0 and proceed incrementally.
+1. Paystack only enabled.
+2. Kora only enabled.
+3. Both gateways enabled.
+4. Only one channel available.
+5. Multiple channels available, first channel automatically selected.
+6. User switches channels.
+7. User switches gateways.
+8. Phone number required.
+9. Phone number not required.
+10. User edits the prefilled phone number.
+11. User enters a new phone number.
+12. The edited number is the exact validated number sent to the backend and provider adapter.
+13. Invalid phone number prevents payment initialization.
+14. Unsupported channel is rejected by the backend.
+15. Country-specific pricing remains correct.
+16. Payment initialization still works.
+17. Existing webhook and subscription activation flows remain unchanged.
+18. Responsive mobile layout works correctly.
+
+Use mocked provider responses. Do not make live payment charges during testing.
+
+## 14. Implementation Constraints
+
+- Inspect the existing checkout implementation first.
+- Use the attached image as the design reference.
+- Make minimal, targeted changes.
+- Reuse existing components and services where possible.
+- Do not rebuild the payment system.
+- Do not modify unrelated pages.
+- Do not hard-code plans, prices, gateways, channels, or countries.
+- Do not introduce duplicate payment logic.
+- Preserve all existing Kora and Paystack functionality.
+- Preserve authentication and subscription behavior.
+
+## 15. Completion Report
+
+After implementation, report:
+
+1. Files inspected.
+2. Files modified.
+3. Components created or reused.
+4. UI changes implemented.
+5. Gateway and channel selection behavior.
+6. Phone number handling and validation.
+7. Confirmation that the edited number is passed through the payment flow.
+8. Tests performed and their results.
+9. Any remaining limitations.
+
+Begin by auditing the existing checkout page and payment flow. Then implement the redesign incrementally and verify each requirement before completion.
