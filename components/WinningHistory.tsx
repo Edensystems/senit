@@ -40,15 +40,11 @@ export default function WinningHistory({ items }: { items: any[] }) {
               return (
                 <div key={m.id} className="rounded-2xl bg-sd-card border border-sd-border p-4">
                   <div className="text-sm font-bold truncate">{m.homeTeam} vs {m.awayTeam}</div>
-                  <div className="mt-2 flex items-center justify-between">
-                    {locked ? (
-                      <span className="text-xs bg-zinc-700 text-zinc-300 px-2 py-1 rounded-full font-bold">VIP ONLY</span>
-                    ) : (
-                      <span className="text-xs bg-emerald-500/15 text-emerald-400 px-2 py-1 rounded-full font-bold">{m.prediction}</span>
-                    )}
+                  <div className="mt-2 flex items-center justify-between">                    
+                    <span className="text-xs bg-emerald-500/15 text-emerald-400 px-2 py-1 rounded-full font-bold">{m.prediction}</span>                    
                     <span className="bg-sd-gold text-sd-bg text-xs font-black px-2 py-1 rounded-full">{formatOdds(m.odds)}</span>
                   </div>
-                  {locked && <div className="mt-2 text-xs text-center text-sd-muted">Prediction hidden — active subscription required. <a href="#packages" className="text-sd-green font-bold">Unlock VIP</a></div>}
+                  
                   <div className="mt-2 flex items-center justify-between text-xs">
                     <span className="bg-emerald-500 text-white px-2 py-1 rounded-full font-bold">WON</span>
                     <span className="font-mono font-bold">{m.homeTeamScore ?? "—"} — {m.awayTeamScore ?? "—"}</span>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRegional } from "@/lib/geo/regional-context";
 import { getAllRegionalConfigs, getRegionalConfig } from "@/lib/geo/country-config";
 import { validateInternationalPhone } from "@/lib/phone";
+import { parseBenefits } from "@/lib/benefits";
 import { channelLabel, channelRequiresPhone, paymentInstruction } from "@/lib/checkout-logic";
 
 type Plan = {
@@ -233,7 +234,8 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
     }
   }
 
-  const benefits = selectedPlan.benefits && selectedPlan.benefits.length ? selectedPlan.benefits : selectedPlan.description ? [selectedPlan.description] : [];
+  const parsedBenefits = parseBenefits(selectedPlan.benefits);
+  const benefits = parsedBenefits.length > 0 ? parsedBenefits : selectedPlan.description ? [selectedPlan.description] : [];
 
   return (
     <div className="min-h-screen bg-[#0B0F14] px-4 py-6 md:py-10">

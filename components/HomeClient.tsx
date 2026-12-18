@@ -76,6 +76,7 @@ export default function HomeClient({
           </div>
         )}
       </section>
+      
 
       <SubscriptionPackages plans={plans} />
 

@@ -41,16 +41,15 @@ export default function PredictionCard({ m }: { m: MatchCardData }) {
     <div className="rounded-2xl bg-sd-card border border-sd-border p-4 shadow-card">
       <div className="flex items-center justify-between gap-2 mb-3">
         <span className="text-xs px-2.5 py-1 rounded-full bg-white/5 border border-sd-border text-sd-muted truncate">{m.leagueName || "—"}</span>
-        <span className={`text-xs px-2 py-1 rounded-full font-bold ${m.matchType === "FREE" ? "bg-sky-500/15 text-sky-400" : "bg-amber-500/15 text-amber-400"}`}>{m.matchType}</span>
+        <span className={`text-xs px-2 py-1 rounded-full font-bold ${statusColor}`}>{m.resultStatus}</span>
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="font-bold leading-tight truncate">{m.homeTeam} <span className="text-sd-muted font-normal">vs</span> {m.awayTeam}</div>
-          <div className="text-xs text-sd-muted mt-1">{kickoffDisplay}</div>
+          <div className="text-xs text-sd-muted mt-1">{m.kickoffTime} {timezone.split("/").pop()}</div>
         </div>
-        <div className="shrink-0 text-right">
-          <div className="text-xs text-sd-muted">Odds</div>
+        <div className="shrink-0 text-right">          
           <div className="inline-flex items-center gap-1 bg-sd-gold text-sd-bg font-black px-2.5 py-1 rounded-full text-sm">{formatOdds(m.odds)}</div>
         </div>
       </div>
@@ -70,14 +69,7 @@ export default function PredictionCard({ m }: { m: MatchCardData }) {
         )}
       </div>
 
-      <div className="mt-3 flex items-center justify-between text-xs">
-        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${statusColor}`}>{m.resultStatus}</span>
-        {m.homeTeamScore != null && m.awayTeamScore != null ? (
-          <span className="font-mono font-bold">{m.homeTeamScore} — {m.awayTeamScore}</span>
-        ) : (
-          <span className="text-sd-muted">Score —</span>
-        )}
-      </div>
+      
     </div>
   );
 }

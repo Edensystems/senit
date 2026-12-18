@@ -133,10 +133,10 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
       <div className="absolute inset-0 opacity-[0.04]" style={{ backgroundImage: `repeating-linear-gradient(90deg, transparent, transparent 80px, rgba(16,185,129,0.3) 80px, rgba(16,185,129,0.3) 82px)` }} />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-emerald-600/10 blur-[120px] rounded-full pointer-events-none" />
 
-      <div className="relative px-5 md:px-8 py-10 md:py-14">
+      
+      <div className="relative px-5 md:px-8 py-5 md:py-5">
         {/* Hero */}
         <div className="text-center max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-[11px] font-black tracking-[0.2em] text-emerald-400">PRICING</div>
           <h2 className="mt-4 text-3xl md:text-4xl font-black tracking-tight text-white">
             Get VIP Membership
           </h2>
@@ -182,7 +182,24 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
               const style = cardStyle(p.name, !!p.isPopular);
               const popular = !!p.isPopular;
               const badgeText = p.badge || (popular ? "Most Popular" : null);
-              const benefits = p.benefits && p.benefits.length > 0 ? p.benefits : p.description ? [p.description] : [];
+              const displayBenefits: unknown = p.benefits && p.benefits.length > 0 ? p.benefits : p.description ? [p.description] : [];
+
+              const parsedBenefits = (() => {
+                const benefits = displayBenefits;
+
+                const items: unknown[] = Array.isArray(benefits)
+                  ? benefits
+                  : typeof benefits === "string"
+                    ? benefits.split(",")
+                    : [];
+
+                return items
+                  .flatMap((item: unknown) =>
+                    typeof item === "string" ? item.split(",") : []
+                  )
+                  .map((item: string) => item.trim())
+                  .filter(Boolean);
+              })();
               // Use localized price if available, else base
               const displayPrice = (p as any).localizedPrice || p.price;
               const displayCurrency = (p as any).localizedCurrency || p.currency || "KES";
@@ -206,9 +223,9 @@ export default function SubscriptionPackages({ plans: initialPlans }: { plans: P
                     
                   </div>
 
-                  {benefits.length > 0 && (
+                  {parsedBenefits.length > 0 && (
                     <ul className="mt-4 space-y-3 flex-1">
-                      {benefits.map((b, i) => (
+                      {parsedBenefits.map((b, i) => (
                         <li key={i} className="flex gap-3 text-sm leading-relaxed text-white/80">
                           <span className={`self-center h-1.5 w-1.5 rounded-full flex-shrink-0 ${popular ? "bg-amber-400" : p.name.toLowerCase() === "platinum" ? "bg-emerald-400" : "bg-white/60"}`} />
                           <span>{b}</span>

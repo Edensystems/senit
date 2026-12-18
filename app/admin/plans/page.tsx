@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { parseBenefits } from "@/lib/benefits";
 import { formatKes } from "@/lib/utils";
 
 type Plan = {
@@ -76,7 +77,7 @@ export default function AdminPlans() {
       currency: p.currency || "KES",
       durationValue: p.durationValue ?? p.durationHours,
       durationUnit: p.durationUnit || "HOURS",
-      benefits: (p.benefits && p.benefits.length ? p.benefits : [""]) as any,
+      benefits: (parseBenefits(p.benefits).length > 0 ? parseBenefits(p.benefits) : [""]) as any,
       badge: p.badge || "",
       isPopular: !!p.isPopular,
       displayOrder: p.displayOrder,
@@ -200,9 +201,9 @@ export default function AdminPlans() {
                     <span className="px-2 py-1 rounded-full bg-sd-bg border border-sd-border">{durationLabel(p)} ({p.durationHours}h)</span>
                     <span className="px-2 py-1 rounded-full bg-sd-bg border border-sd-border">Order {p.displayOrder}</span>
                   </div>
-                  {p.benefits && p.benefits.length > 0 && (
+                  {parseBenefits(p.benefits).length > 0 && (
                     <ul className="mt-3 text-xs text-sd-muted list-disc list-inside space-y-1">
-                      {p.benefits.map((b, i) => (
+                      {parseBenefits(p.benefits).map((b, i) => (
                         <li key={i}>{b}</li>
                       ))}
                     </ul>
