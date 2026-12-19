@@ -46,7 +46,13 @@ export default function PredictionCard({ m }: { m: MatchCardData }) {
 
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold leading-tight truncate">{m.homeTeam} <span className="text-sd-muted font-normal">vs</span> {m.awayTeam}</div>
+          {locked ?(
+            <div className="font-bold leading-tight truncate">Home  <span className="text-sd-muted font-normal"> vs </span> Away</div>
+          ):
+          (
+            <div className="font-bold leading-tight truncate">{m.homeTeam}<span className="text-sd-muted font-normal"> vs </span> {m.awayTeam}</div>
+          )}
+          
           <div className="text-xs text-sd-muted mt-1">{m.kickoffTime} {timezone.split("/").pop()}</div>
         </div>
         <div className="shrink-0 text-right">          

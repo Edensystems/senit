@@ -5,11 +5,14 @@ import Link from "next/link";
 import { parseApiResponse } from "@/lib/api-client";
 import { useRegional } from "@/lib/geo/regional-context";
 import { getAllRegionalConfigs, getRegionalConfig } from "@/lib/geo/country-config";
+import { SITE_NAME } from "@/lib/site-config";
+import { LEGAL_CONFIG } from "@/lib/legal-config";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { regional, countryCode, updateCountry, isInitialized } = useRegional();
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phoneNumber: "", password: "" });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState(countryCode);
   const [touchedCountry, setTouchedCountry] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +39,10 @@ export default function RegisterPage() {
     e.preventDefault();
     if (loading) return;
     setError(null);
+    if (!acceptedTerms) {
+      setError("You must read and agree to the Terms and Conditions before creating an account.");
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
@@ -43,6 +50,8 @@ export default function RegisterPage() {
         countryCode: selectedConfig.countryCode,
         currency: selectedConfig.currency,
         timezone: selectedConfig.timezone,
+        acceptTerms: true,
+        termsVersion: LEGAL_CONFIG.termsVersion,
       };
       const res = await fetch("/api/auth/register", {
         method: "POST",
@@ -65,7 +74,7 @@ export default function RegisterPage() {
     <div className="max-w-md mx-auto px-4 py-10">
       <h1 className="text-2xl font-black">Create account</h1>
       <p className="text-sm text-sd-muted mt-1">
-        Join ScoreDash for VIP predictions.{" "}
+        Join {SITE_NAME} for VIP predictions.{" "}
         {isInitialized && (
           <span className="text-white/60">
             Region: {selectedConfig.country} ({selectedConfig.dialingCode} · {selectedConfig.currency})
@@ -120,6 +129,24 @@ export default function RegisterPage() {
           <label className="text-sm font-semibold">Password (min 8)</label>
           <input type="password" value={form.password} onChange={(e) => upd("password", e.target.value)} required disabled={loading} className="mt-1 w-full rounded-xl bg-sd-bg border border-sd-border px-3 py-3 text-sm outline-none focus:border-sd-green disabled:opacity-60" />
         </div>
+        <label className="flex items-start gap-2 text-xs text-sd-muted">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => {
+              setAcceptedTerms(e.target.checked);
+              if (e.target.checked) setError(null);
+            }}
+            disabled={loading}
+            className="mt-0.5"
+          />
+          <span>
+            I have read and agree to the{" "}
+            <Link href="/terms-and-conditions" target="_blank" className="text-sd-green font-semibold underline">Terms and Conditions</Link>
+            {" "}and acknowledge the{" "}
+            <Link href="/privacy-policy" target="_blank" className="text-sd-green font-semibold underline">Privacy Policy</Link>.
+          </span>
+        </label>
         <button disabled={loading} aria-busy={loading} className="w-full bg-sd-green hover:bg-sd-greenHover text-sd-bg font-bold py-3 rounded-full disabled:opacity-60">
           {loading ? "Creating…" : "Create account"}
         </button>

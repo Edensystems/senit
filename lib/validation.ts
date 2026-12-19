@@ -9,6 +9,8 @@ export const registerSchema = z.object({
   countryCode: z.string().trim().length(2).optional().transform((v) => (v ? v.toUpperCase() : v)),
   currency: z.string().trim().length(3).optional().transform((v) => (v ? v.toUpperCase() : v)),
   timezone: z.string().trim().max(64).optional(),
+  acceptTerms: z.boolean().optional(),
+  termsVersion: z.string().trim().max(20).optional(),
 });
 
 export const loginSchema = z.object({

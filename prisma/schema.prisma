@@ -298,6 +298,33 @@ model ExchangeRateHistory {
   @@map("exchange_rate_history")
 }
 
+model LegalAcceptance {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  documentType     String   @map("document_type")
+  documentVersion  String   @map("document_version")
+  effectiveDate    DateTime @map("effective_date")
+  acceptedAt       DateTime @default(now()) @map("accepted_at")
+  source           String
+  sessionReference String?  @map("session_reference")
+
+  @@index([userId])
+  @@index([documentType, documentVersion])
+  @@map("legal_acceptances")
+}
+
+model PrivacyRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String
+  details   String?  @db.Text
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("privacy_requests")
+}
+
 model SystemSetting {
   key       String   @id
   value     String

@@ -6,6 +6,7 @@ import { useRegional } from "@/lib/geo/regional-context";
 import { getAllRegionalConfigs, getRegionalConfig } from "@/lib/geo/country-config";
 import { validateInternationalPhone } from "@/lib/phone";
 import { parseBenefits } from "@/lib/benefits";
+import { SITE_NAME } from "@/lib/site-config";
 import { channelLabel, channelRequiresPhone, paymentInstruction } from "@/lib/checkout-logic";
 
 type Plan = {
@@ -247,7 +248,7 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
         <div className="mt-4 rounded-[28px] border border-white/10 bg-[#111820] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)] md:p-8">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-400">ScoreDash Checkout</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-400">{SITE_NAME} Checkout</div>
               <h1 className="mt-1 text-2xl font-black tracking-tight text-white md:text-2xl">Select Payment Method</h1>
               
             </div>
@@ -425,6 +426,12 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
             {paymentInstruction(activeGateway?.provider || null, paymentMethod || null)}
             <br />
             VIP activates only after the payment is independently verified. Do not close this page while payment is in progress.
+          </p>
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
+            By proceeding with this purchase, you agree to the{" "}
+            <Link href="/terms-and-conditions" target="_blank" className="text-emerald-400 underline">Terms and Conditions</Link>
+            {" "}and acknowledge that you have read the{" "}
+            <Link href="/privacy-policy" target="_blank" className="text-emerald-400 underline">Privacy Policy</Link>.
           </p>
         </div>
       </div>

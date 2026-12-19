@@ -25,7 +25,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.errors[0]?.message || "Invalid input", code: "VALIDATION_ERROR" }, { status: 400 });
     }
 
-    const { firstName, lastName, email, phoneNumber, password, countryCode: bodyCountry, currency: bodyCurrency, timezone: bodyTimezone } = parsed.data;
+    const { firstName, lastName, email, phoneNumber, password, countryCode: bodyCountry, currency: bodyCurrency, timezone: bodyTimezone, termsVersion, acceptTerms } = parsed.data;
+
+    if (acceptTerms !== true) {
+      return NextResponse.json(
+        { success: false, error: "You must accept the Terms and Conditions", code: "TERMS_NOT_ACCEPTED" },
+        { status: 400 }
+      );
+    }
 
     // Resolve regional context (server-side) and validate any user-selected country
     const geoCtx = await resolveRegionalContext({
@@ -91,6 +98,22 @@ export async function POST(req: NextRequest) {
       // DB connectivity / schema mismatch
       console.error("[register] prisma.create failed:", e?.code, e?.message?.slice(0, 500));
       return NextResponse.json({ success: false, error: "Unable to create account. Please try again.", code: "DB_ERROR" }, { status: 500 });
+    }
+
+    // Record auditable Terms acceptance (server-controlled version/date/source)
+    try {
+      await prisma.legalAcceptance.create({
+        data: {
+          userId: user.id,
+          documentType: "TERMS_AND_CONDITIONS",
+          documentVersion: termsVersion || process.env.NEXT_PUBLIC_TERMS_VERSION?.trim() || "1.0",
+          effectiveDate: new Date(process.env.NEXT_PUBLIC_LEGAL_EFFECTIVE_DATE?.trim() || "2026-12-19"),
+          source: "REGISTRATION",
+          sessionReference: ip,
+        },
+      });
+    } catch (e: any) {
+      console.error("[register] legal acceptance record failed:", e?.message?.slice(0, 200));
     }
 
     // Session creation — if this fails, user still exists and can log in; don't orphan

@@ -87,8 +87,22 @@ async function getWinningSafe(hasVip: boolean) {
   try {
     const winning = await prisma.match.findMany({
       where: { isPublished: true, resultStatus: "WON", isArchived: false },
-      orderBy: { matchDate: "desc" },
+      orderBy: [{ matchDate: "desc" }, { kickoffTime: "desc" }],
       take: 24,
+      select: {
+        id: true,
+        homeTeam: true,
+        awayTeam: true,
+        matchDate: true,
+        kickoffTime: true,
+        prediction: true,
+        odds: true,
+        homeTeamScore: true,
+        awayTeamScore: true,
+        actualResult: true,
+        matchType: true,
+        resultStatus: true,
+      },
     });
     return winning.map((m: any) => {
       const locked = m.matchType === "PAID" && !hasVip;

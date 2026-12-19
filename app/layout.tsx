@@ -7,9 +7,10 @@ import { isVipActive } from "@/lib/subscription";
 import { RegionalProvider } from "@/lib/geo/regional-context";
 import { cookies, headers } from "next/headers";
 import { resolveRegionalContext } from "@/lib/geo/geo.service";
+import { SITE_NAME } from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "ScoreDash — Football Predictions | VIP Tips",
+  title: `${SITE_NAME} — Football Predictions | VIP Tips`,
   description: "Daily football predictions. Free tips and VIP predictions. Subscribe for full access. Kenya's trusted prediction platform.",
 };
 

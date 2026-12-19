@@ -22,3 +22,9 @@ body {
 /* Scrollbar for date tabs / carousels */
 .scrollbar-hide { scrollbar-width: none; -ms-overflow-style: none; }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/* Legal document typography */
+.legal-document h1, .legal-document h2, .legal-document h3, .legal-document h4 { color: white; }
+.legal-document strong { color: white; font-weight: 700; }
+.legal-document ul { color: rgba(255,255,255,0.8); }
+.legal-document li::marker { color: #10B981; }

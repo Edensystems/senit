@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SITE_NAME } from "@/lib/site-config";
 
 export default function Navbar({ session, vip }: { session: { userId: string; role: string } | null; vip: { active: boolean; subscription: any } | null }) {
   const [open, setOpen] = useState(false);
@@ -19,7 +20,7 @@ export default function Navbar({ session, vip }: { session: { userId: string; ro
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-black tracking-tight text-lg">
           <span className="w-8 h-8 rounded-lg bg-sd-green grid place-items-center text-sd-bg">⚽</span>
-          ScoreDash
+          {SITE_NAME}
           <span className="hidden sm:inline ml-2 text-xs font-semibold bg-sd-card border border-sd-border px-2 py-0.5 rounded-full text-sd-muted">VIP Tips</span>
         </Link>
 

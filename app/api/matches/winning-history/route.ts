@@ -13,8 +13,22 @@ export async function GET(req: NextRequest) {
   try {
     const items = await prisma.match.findMany({
       where: { isPublished: true, resultStatus: "WON", isArchived: false },
-      orderBy: { matchDate: "desc" },
+      orderBy: [{ matchDate: "desc" }, { kickoffTime: "desc" }],
       take: 50,
+      select: {
+        id: true,
+        homeTeam: true,
+        awayTeam: true,
+        matchDate: true,
+        kickoffTime: true,
+        prediction: true,
+        odds: true,
+        homeTeamScore: true,
+        awayTeamScore: true,
+        actualResult: true,
+        matchType: true,
+        resultStatus: true,
+      },
     });
     const sanitized = items.map((m: any) => {
       const locked = m.matchType === "PAID" && !hasVip;

@@ -80,18 +80,19 @@ export default function HomeClient({
 
       <SubscriptionPackages plans={plans} />
 
+      
+
+      <section id="winning" className="mt-10">
+        <h2 className="text-xl font-black">Winning History</h2>
+        <div className="mt-4">
+          <WinningHistory items={winning} />
+        </div>
+      </section>
+
       <section className="mt-10">
         <h2 className="text-xl font-black">What subscribers say</h2>
         <div className="mt-4">
           <TestimonialsCarousel items={testimonials} />
-        </div>
-      </section>
-
-      <section id="winning" className="mt-10">
-        <h2 className="text-xl font-black">Winning History</h2>
-        <p className="text-sm text-sd-muted">Confirmed WON predictions grouped by date.</p>
-        <div className="mt-4">
-          <WinningHistory items={winning} />
         </div>
       </section>
     </div>

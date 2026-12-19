@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { resolveRegionalContext, formatDateTime, formatDate } from "@/lib/geo/geo.service";
 import { formatCurrency } from "@/lib/currency.service";
 import AccountRegionSettings from "@/components/AccountRegionSettings";
+import PrivacyRequests from "@/components/PrivacyRequests";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,8 @@ export default async function AccountPage() {
         savedTimezone={user?.timezone}
         savedSource={user?.countrySource}
       />
+
+      <PrivacyRequests />
 
       <h2 className="font-bold mt-8">Subscriptions</h2>
       <div className="mt-3 space-y-2">
