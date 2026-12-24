@@ -6,6 +6,11 @@ import HomeClient from "@/components/HomeClient";
 import { cookies, headers } from "next/headers";
 import { resolveRegionalContext } from "@/lib/geo/geo.service";
 import { getLocalizedPlanPrice } from "@/lib/currency.service";
+import {
+  getPublicPartners,
+  getPublicTestimonials,
+  getPublicTrustSeals,
+} from "@/lib/website-content";
 
 export const dynamic = "force-dynamic";
 
@@ -73,16 +78,6 @@ async function getPlansSafe(countryCode: string, symbol: string) {
   }
 }
 
-async function getTestimonialsSafe() {
-  try {
-    const testimonials = await prisma.testimonial.findMany({ where: { isPublished: true }, orderBy: { displayOrder: "asc" } });
-    return testimonials.map((t) => ({ id: t.id, userName: t.userName, testimonial: t.testimonial, rating: t.rating }));
-  } catch (e: any) {
-    console.warn("[page] getTestimonials DB unavailable:", e?.message?.slice(0, 300));
-    return [];
-  }
-}
-
 async function getWinningSafe(hasVip: boolean) {
   try {
     const winning = await prisma.match.findMany({
@@ -120,6 +115,37 @@ async function getWinningSafe(hasVip: boolean) {
   }
 }
 
+async function getTestimonialsSafe() {
+  try {
+    const testimonials = await getPublicTestimonials();
+    return testimonials.map((testimonial) => ({
+      ...testimonial,
+      submittedAt: testimonial.submittedAt?.toISOString() || null,
+    }));
+  } catch (e: any) {
+    console.warn("[page] getTestimonials DB unavailable:", e?.message?.slice(0, 300));
+    return [];
+  }
+}
+
+async function getTrustSealsSafe() {
+  try {
+    return await getPublicTrustSeals();
+  } catch (e: any) {
+    console.warn("[page] getTrustSeals DB unavailable:", e?.message?.slice(0, 300));
+    return [];
+  }
+}
+
+async function getPartnersSafe() {
+  try {
+    return await getPublicPartners();
+  } catch (e: any) {
+    console.warn("[page] getPartners DB unavailable:", e?.message?.slice(0, 300));
+    return [];
+  }
+}
+
 export default async function HomePage() {
   let session: Awaited<ReturnType<typeof getSession>> = null;
   let hasVip = false;
@@ -147,18 +173,20 @@ export default async function HomePage() {
     userCountrySource,
   });
 
-  const dates = dateRangeInTimezone(5, regional.timezone);
+  const dates = dateRangeInTimezone(3, regional.timezone, 2);
   const active = todayISOInTimezone(regional.timezone);
 
   // Run DB fetches in parallel but with individual fallbacks
-  const [matches, plansPlain, testimonials, winning] = await Promise.all([
+  const [matches, plansPlain, winning, testimonials, trustSeals, partners] = await Promise.all([
     getMatchesForDate(active, hasVip),
     getPlansSafe(regional.countryCode, regional.currencySymbol),
-    getTestimonialsSafe(),
     getWinningSafe(hasVip),
+    getTestimonialsSafe(),
+    getTrustSealsSafe(),
+    getPartnersSafe(),
   ]);
 
-  const dbDown = matches.length === 0 && plansPlain.length === 0 && testimonials.length === 0 && winning.length === 0;
+  const dbDown = matches.length === 0 && plansPlain.length === 0 && winning.length === 0;
   // Only treat as down if all are empty and we suspect DB issue (not just empty data)
 
   return (
@@ -175,8 +203,10 @@ export default async function HomePage() {
         initialActive={active}
         initialMatches={matches as any}
         plans={plansPlain}
-        testimonials={testimonials}
         winning={winning as any}
+        testimonials={testimonials}
+        trustSeals={trustSeals}
+        partners={partners}
         isVip={hasVip}
       />
     </>

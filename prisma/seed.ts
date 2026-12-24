@@ -92,9 +92,9 @@ async function main() {
 
   // Testimonials (sample, unpublished by default — admin publishes)
   const testimonials = [
-    { userName: "James K.", testimonial: "ScoreDash predictions have been spot on. Won 4 out of 5 last week!", rating: 5, isPublished: true, displayOrder: 1 },
-    { userName: "Amina O.", testimonial: "Best subscription I have made. Gold plan pays for itself.", rating: 5, isPublished: true, displayOrder: 2 },
-    { userName: "Brian M.", testimonial: "Transparent history and reliable odds. Highly recommend Platinum.", rating: 4, isPublished: true, displayOrder: 3 },
+    { userName: "James K.", testimonial: "ScoreDash predictions have been spot on. Won 4 out of 5 last week!", rating: 5, isPublished: false, displayOrder: 1 },
+    { userName: "Amina O.", testimonial: "Best subscription I have made. Gold plan pays for itself.", rating: 5, isPublished: false, displayOrder: 2 },
+    { userName: "Brian M.", testimonial: "Transparent history and reliable odds. Highly recommend Platinum.", rating: 4, isPublished: false, displayOrder: 3 },
   ];
   for (const t of testimonials) {
     const exists = await prisma.testimonial.findFirst({ where: { userName: t.userName } });

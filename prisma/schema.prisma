@@ -24,6 +24,22 @@ enum ResultStatus {
   VOID
 }
 
+enum TrustSealType {
+  SECURITY_INDICATOR
+  PAYMENT_PROVIDER
+  VERIFIED_CERTIFICATION
+  OTHER
+}
+
+enum TestimonialSocialPlatform {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  X
+  YOUTUBE
+  OTHER
+}
+
 enum SubscriptionStatus {
   PENDING
   ACTIVE
@@ -51,20 +67,20 @@ enum PaymentProvider {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  firstName    String   @map("first_name")
-  lastName     String   @map("last_name")
-  email        String   @unique
-  phoneNumber  String   @unique @map("phone_number")
-  passwordHash String   @map("password_hash")
-  role         Role     @default(USER)
-  isActive     Boolean  @default(true) @map("is_active")
-  countryCode  String?  @map("country_code")
-  currency     String?  // preferred currency
-  timezone     String?  // e.g. Africa/Lagos
-  countrySource String? @map("country_source") // preference|ip|profile
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid()) @db.Uuid
+  firstName     String   @map("first_name")
+  lastName      String   @map("last_name")
+  email         String   @unique
+  phoneNumber   String   @unique @map("phone_number")
+  passwordHash  String   @map("password_hash")
+  role          Role     @default(USER)
+  isActive      Boolean  @default(true) @map("is_active")
+  countryCode   String?  @map("country_code")
+  currency      String? // preferred currency
+  timezone      String? // e.g. Africa/Lagos
+  countrySource String?  @map("country_source") // preference|ip|profile
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   subscriptions Subscription[]
   payments      Payment[]
@@ -111,16 +127,16 @@ model SubscriptionPlan {
   durationHours Int      @map("duration_hours")
   durationValue Int?     @map("duration_value") // e.g. 1,7,1
   durationUnit  String?  @map("duration_unit") // HOURS|DAYS|WEEKS|MONTHS|YEARS
-  benefits      Json?    // string[]
-  badge         String?  // e.g. Most Popular
+  benefits      Json? // string[]
+  badge         String? // e.g. Most Popular
   isActive      Boolean  @default(true) @map("is_active")
   isPopular     Boolean  @default(false) @map("is_popular")
   displayOrder  Int      @default(0) @map("display_order")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  subscriptions Subscription[]
-  payments      Payment[]
+  subscriptions  Subscription[]
+  payments       Payment[]
   regionalPrices RegionalPlanPrice[]
 
   @@map("subscription_plans")
@@ -147,39 +163,39 @@ model Subscription {
 }
 
 model Payment {
-  id                String        @id @default(uuid()) @db.Uuid
-  userId            String        @map("user_id") @db.Uuid
-  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planId            String        @map("plan_id") @db.Uuid
-  plan              SubscriptionPlan @relation(fields: [planId], references: [id])
-  subscriptionId    String?       @unique @map("subscription_id") @db.Uuid
-  provider          PaymentProvider @default(KORA)
-  reference         String        @unique
-  providerReference String?       @map("provider_reference")
-  amount            Decimal       @db.Decimal(10, 2)
-  amountInSubunits  Int?          @map("amount_in_subunits")
-  currency          String        @default("KES")
-  paymentMethod     String?       @map("payment_method")
-  paymentChannel    String?       @map("payment_channel")
-  phoneNumber       String?       @map("phone_number")
-  status            PaymentStatus @default(INITIATED)
-  verificationStatus String?      @map("verification_status")
-  checkoutUrl       String?       @map("checkout_url")
-  providerResponse  Json?         @map("provider_response")
-  paidAt            DateTime?     @map("paid_at")
-  verifiedAt        DateTime?     @map("verified_at")
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @map("user_id") @db.Uuid
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId             String           @map("plan_id") @db.Uuid
+  plan               SubscriptionPlan @relation(fields: [planId], references: [id])
+  subscriptionId     String?          @unique @map("subscription_id") @db.Uuid
+  provider           PaymentProvider  @default(KORA)
+  reference          String           @unique
+  providerReference  String?          @map("provider_reference")
+  amount             Decimal          @db.Decimal(10, 2)
+  amountInSubunits   Int?             @map("amount_in_subunits")
+  currency           String           @default("KES")
+  paymentMethod      String?          @map("payment_method")
+  paymentChannel     String?          @map("payment_channel")
+  phoneNumber        String?          @map("phone_number")
+  status             PaymentStatus    @default(INITIATED)
+  verificationStatus String?          @map("verification_status")
+  checkoutUrl        String?          @map("checkout_url")
+  providerResponse   Json?            @map("provider_response")
+  paidAt             DateTime?        @map("paid_at")
+  verifiedAt         DateTime?        @map("verified_at")
   // M4 multi-currency snapshot (immutable)
-  countryCode       String?       @map("country_code")
-  originalAmount    Decimal?      @db.Decimal(10, 2) @map("original_amount")
-  originalCurrency  String?       @map("original_currency")
-  exchangeRate      Decimal?      @db.Decimal(12, 6) @map("exchange_rate")
-  chargedAmount     Decimal?      @db.Decimal(10, 2) @map("charged_amount")
-  chargedCurrency   String?       @map("charged_currency")
-  pricingSource     String?       @map("pricing_source")
-  pricingTimestamp  DateTime?     @map("pricing_timestamp")
-  pricingSnapshot   Json?         @map("pricing_snapshot")
-  createdAt         DateTime      @default(now()) @map("created_at")
-  updatedAt         DateTime      @updatedAt @map("updated_at")
+  countryCode        String?          @map("country_code")
+  originalAmount     Decimal?         @map("original_amount") @db.Decimal(10, 2)
+  originalCurrency   String?          @map("original_currency")
+  exchangeRate       Decimal?         @map("exchange_rate") @db.Decimal(12, 6)
+  chargedAmount      Decimal?         @map("charged_amount") @db.Decimal(10, 2)
+  chargedCurrency    String?          @map("charged_currency")
+  pricingSource      String?          @map("pricing_source")
+  pricingTimestamp   DateTime?        @map("pricing_timestamp")
+  pricingSnapshot    Json?            @map("pricing_snapshot")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
 
   subscription Subscription?
 
@@ -194,15 +210,15 @@ model Payment {
 }
 
 model PaymentWebhookEvent {
-  id               String   @id @default(uuid()) @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
   provider         PaymentProvider @default(KORA)
-  eventReference   String   @unique @map("event_reference")
-  paymentReference String   @map("payment_reference")
-  eventType        String?  @map("event_type")
-  processingStatus String   @default("PENDING") @map("processing_status")
-  receivedAt       DateTime @default(now()) @map("received_at")
-  processedAt      DateTime? @map("processed_at")
-  payload          Json?    @map("payload")
+  eventReference   String          @unique @map("event_reference")
+  paymentReference String          @map("payment_reference")
+  eventType        String?         @map("event_type")
+  processingStatus String          @default("PENDING") @map("processing_status")
+  receivedAt       DateTime        @default(now()) @map("received_at")
+  processedAt      DateTime?       @map("processed_at")
+  payload          Json?           @map("payload")
 
   @@index([paymentReference])
   @@map("payment_webhook_events")
@@ -241,16 +257,16 @@ model CountryPaymentConfig {
 }
 
 model RegionalPlanPrice {
-  id             String   @id @default(uuid()) @db.Uuid
-  planId         String   @map("plan_id") @db.Uuid
+  id             String           @id @default(uuid()) @db.Uuid
+  planId         String           @map("plan_id") @db.Uuid
   plan           SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  countryCode    String   @map("country_code")
-  currencyCode   String   @map("currency_code")
-  localizedPrice Decimal  @db.Decimal(10, 2) @map("localized_price")
-  pricingSource  String   @default("manual") @map("pricing_source")
-  isActive       Boolean  @default(true) @map("is_active")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  countryCode    String           @map("country_code")
+  currencyCode   String           @map("currency_code")
+  localizedPrice Decimal          @map("localized_price") @db.Decimal(10, 2)
+  pricingSource  String           @default("manual") @map("pricing_source")
+  isActive       Boolean          @default(true) @map("is_active")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
 
   @@unique([planId, countryCode])
   @@index([countryCode])
@@ -259,20 +275,20 @@ model RegionalPlanPrice {
 }
 
 model ExchangeRate {
-  id             String   @id @default(uuid()) @db.Uuid
-  baseCurrency   String   @map("base_currency")
-  targetCurrency String   @map("target_currency")
-  rate           Decimal  @db.Decimal(12, 6)
-  source         String   @default("MANUAL") // MANUAL | AUTOMATIC
-  provider       String   @default("kora") @map("provider")
+  id             String    @id @default(uuid()) @db.Uuid
+  baseCurrency   String    @map("base_currency")
+  targetCurrency String    @map("target_currency")
+  rate           Decimal   @db.Decimal(12, 6)
+  source         String    @default("MANUAL") // MANUAL | AUTOMATIC
+  provider       String    @default("kora") @map("provider")
   effectiveAt    DateTime? @map("effective_at")
-  retrievedAt    DateTime @default(now()) @map("retrieved_at")
-  expiresAt      DateTime @map("expires_at")
-  isActive       Boolean  @default(true) @map("is_active")
-  description    String?  @db.Text
-  updatedBy      String?  @map("updated_by") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  retrievedAt    DateTime  @default(now()) @map("retrieved_at")
+  expiresAt      DateTime  @map("expires_at")
+  isActive       Boolean   @default(true) @map("is_active")
+  description    String?   @db.Text
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@index([baseCurrency, targetCurrency])
   @@index([expiresAt])
@@ -285,9 +301,9 @@ model ExchangeRateHistory {
   exchangeRateId String?  @map("exchange_rate_id") @db.Uuid
   baseCurrency   String   @map("base_currency")
   targetCurrency String   @map("target_currency")
-  previousRate   Decimal? @db.Decimal(12, 6) @map("previous_rate")
-  newRate        Decimal  @db.Decimal(12, 6) @map("new_rate")
-  source         String   // MANUAL | AUTOMATIC
+  previousRate   Decimal? @map("previous_rate") @db.Decimal(12, 6)
+  newRate        Decimal  @map("new_rate") @db.Decimal(12, 6)
+  source         String // MANUAL | AUTOMATIC
   provider       String?
   updatedBy      String?  @map("updated_by") @db.Uuid
   description    String?  @db.Text
@@ -334,14 +350,79 @@ model SystemSetting {
 }
 
 model Testimonial {
+  id               String                     @id @default(uuid()) @db.Uuid
+  userName         String                     @map("user_name")
+  testimonial      String                     @db.Text
+  rating           Int                        @default(5)
+  avatarUrl        String?                    @map("avatar_url")
+  socialHandle     String?                    @map("social_handle")
+  socialPlatform   TestimonialSocialPlatform? @map("social_platform")
+  profileUrl       String?                    @map("profile_url")
+  location         String?
+  submittedAt      DateTime?                  @map("submitted_at")
+  isFeatured       Boolean                    @default(false) @map("is_featured")
+  consentConfirmed Boolean                    @default(false) @map("consent_confirmed")
+  isPublished      Boolean                    @default(false) @map("is_published")
+  displayOrder     Int                        @default(0) @map("display_order")
+  createdAt        DateTime                   @default(now()) @map("created_at")
+  updatedAt        DateTime                   @updatedAt @map("updated_at")
+
+  @@index([isPublished, consentConfirmed, isFeatured, displayOrder], map: "testimonials_public_order_idx")
+  @@map("testimonials")
+}
+
+model TrustSeal {
+  id              String        @id @default(uuid()) @db.Uuid
+  title           String
+  description     String        @default("") @db.Text
+  iconUrl         String?       @map("icon_url")
+  verificationUrl String?       @map("verification_url")
+  sealType        TrustSealType @default(OTHER) @map("seal_type")
+  isVerified      Boolean       @default(false) @map("is_verified")
+  isActive        Boolean       @default(false) @map("is_active")
+  displayOrder    Int           @default(0) @map("display_order")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@index([isActive, displayOrder])
+  @@map("trust_seals")
+}
+
+model Partner {
   id           String   @id @default(uuid()) @db.Uuid
-  userName     String   @map("user_name")
-  testimonial  String   @db.Text
-  rating       Int      @default(5)
-  isPublished  Boolean  @default(false) @map("is_published")
+  name         String   @unique
+  description  String   @default("") @db.Text
+  logoUrl      String?  @map("logo_url")
+  websiteUrl   String?  @map("website_url")
+  isAuthorized Boolean  @default(false) @map("is_authorized")
+  isActive     Boolean  @default(false) @map("is_active")
   displayOrder Int      @default(0) @map("display_order")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  @@map("testimonials")
+  @@index([isActive, displayOrder])
+  @@map("partners")
+}
+
+model PaymentMethodDisplayItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @unique
+  iconUrl      String?  @map("icon_url")
+  isAuthorized Boolean  @default(false) @map("is_authorized")
+  isActive     Boolean  @default(false) @map("is_active")
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, displayOrder])
+  @@map("payment_method_display_items")
+}
+
+model WebsiteAsset {
+  id        String   @id @default(uuid()) @db.Uuid
+  mimeType  String   @map("mime_type")
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("website_assets")
 }

@@ -1,314 +1,675 @@
-# CODEX SYSTEM PROMPT: Upgrade ScoreDash Winning History to an Animated, Date-Aware Carousel
+# SYSTEM PROMPT: IMPLEMENT TRUST SIGNALS, TESTIMONIAL MANAGEMENT, PARTNERS & PAYMENT METHOD ICONS — SPORT VIP TIPS
 
-## Role
+## 1. ROLE AND OBJECTIVE
 
-Act as a senior full-stack developer specializing in database-driven interfaces, React animations, and responsive UI design.
+Act as a senior full-stack engineer, UI/UX designer, database architect, and application security engineer.
 
-Upgrade the existing ScoreDash Winning History section into a slowly animated horizontal carousel that displays actual matches marked as **WON** in the database.
+Your task is to implement four interconnected features in the existing **Sport VIP Tips** platform:
 
-This is an enhancement to the existing application. Preserve the current database architecture, match management system, admin dashboard, and existing visual design.
+1. Trust Seals and Security Indicators.
+2. Full Testimonials with Admin Management.
+3. Trusted By / Partners Section with Admin Management.
+4. Footer Payment Methods Strip with Admin Management.
 
-## 1. Audit Existing Implementation
+Website branding: **Sport VIP Tips**
 
-Before making changes:
+The objective is to improve customer confidence, establish credibility, communicate supported payment options, and strengthen conversion.
 
-1. Inspect the current Winning History component.
-2. Inspect the existing matches database model and schema.
-3. Identify how administrators mark matches as won.
-4. Identify the exact database status or result field representing a winning match.
-5. Inspect the existing API endpoints used to retrieve matches and results.
-6. Identify how match dates and kickoff times are stored.
-7. Determine whether results are stored individually per match or grouped by date.
+These features must be fully integrated into the existing application and controlled through the admin dashboard.
 
-Reuse the existing database fields and status conventions.
+**Do not build a separate application or replace existing functionality.**
 
-Do not invent a new winning status if the application already has one.
+---
 
-Do not modify the admin match-entry workflow unnecessarily.
+# 2. FIRST: AUDIT THE EXISTING APPLICATION
 
-## 2. Database Query Requirements
+Before editing any files, inspect:
 
-The Winning History must retrieve actual records from the database.
+- Existing frontend framework and component structure.
+- Homepage layout and section ordering.
+- Footer component.
+- Admin dashboard navigation and layout.
+- Admin authentication and authorization.
+- Database schema and migration conventions.
+- Existing image/file upload implementation.
+- Existing API routes and backend services.
+- Existing Kora Pay and Paystack integrations.
+- Existing country-specific payment configuration.
+- Current design system, typography, colors, and reusable components.
 
-Only include matches that have been explicitly marked as WON according to the existing database status/result field.
+Identify reusable components and existing patterns.
 
-Do not include:
+Produce a short implementation plan before making changes.
 
-- Pending matches.
-- Upcoming matches.
-- Lost matches.
-- Cancelled matches.
-- Matches without verified results.
-- Matches whose status is unknown.
+### Engineering requirements
 
-### Sorting
+- Follow the existing architecture.
+- Reuse existing authentication, upload services, API conventions, and UI components.
+- Make minimal, targeted changes.
+- Do not introduce duplicate functionality.
+- Do not hard-code admin-managed content.
+- Preserve existing homepage, footer, payment, authentication, and subscription functionality.
+- Use database-backed content with appropriate caching and invalidation.
 
-Retrieve records in descending chronological order, starting with the latest winning results.
+---
 
-The intended sequence is:
+# 3. FEATURE ONE: TRUST SEALS AND SECURITY INDICATORS
 
-1. Yesterday's winning matches, where available.
-2. Earlier winning matches.
-3. Older winning matches.
+## 3.1 Homepage implementation
 
-If yesterday has no winning matches, automatically retrieve the latest available winning date.
+Introduce a visually consistent trust and security section.
 
-Do not display empty dates as winning history entries.
+Possible indicators include:
 
-Use the actual match date, not the date on which an administrator updated the record.
+- SSL / HTTPS Secure Connection.
+- Secure Payment Processing.
+- Verified Payment Provider.
+- Payment Gateway branding.
+- Other independently verified security or compliance credentials.
 
-Use the correct timezone conventions already established by ScoreDash.
+Use small, professionally designed badges or icons.
 
-### Query optimization
+Suggested presentation:
 
-- Retrieve only the fields required by the carousel.
-- Use database-side filtering and sorting.
-- Add pagination or a reasonable result limit.
-- Avoid retrieving the entire matches table.
-- Use the existing API and database service architecture.
+- A lock icon with "Secure Connection".
+- A payment-related icon with "Secure Payment Processing".
+- Verified provider badges where the provider relationship and branding are confirmed.
 
-The query should return enough information to render each winning match, including:
+### Important verification rules
 
-- Match ID.
-- Home team.
-- Away team.
-- Match date.
-- Match kickoff time, where available.
-- Predicted outcome.
-- Odds.
-- Actual result or score, where available.
-- Winning status.
+Do not fabricate:
+- SSL certifications.
+- Security certifications.
+- Payment-provider certifications.
+- Regulatory approvals.
+- "Verified by" claims.
+- Third-party endorsements.
 
-Only display fields that actually exist in the current schema.
+An HTTPS lock indicator may be displayed when the live website is served securely over HTTPS.
 
-## 3. Winning History Layout
+A payment provider's logo may be displayed to identify an integrated provider, but must not be represented as an independent security certification.
 
-Redesign the existing Winning History section as a horizontal animated carousel.
+Use only approved provider branding and assets.
 
-Keep the ScoreDash visual identity:
+## 3.2 Admin management
 
-- Dark background.
-- Emerald-green highlights.
-- Rounded match cards.
-- Clear team names.
-- Readable match outcomes.
-- Attractive but restrained animations.
+Add a new admin management section:
 
-The carousel should have:
+**Admin → Website Content → Trust Seals**
 
-### Section heading
+The admin must be able to:
 
-Winning History
+- Add a trust seal.
+- Edit an existing seal.
+- Upload or select an icon/image.
+- Enter a seal title.
+- Enter a short description.
+- Configure an optional verification or destination URL.
+- Enable or disable a seal.
+- Change its display order.
+- Delete a seal.
 
-### Dynamic date indicator
+Suggested data structure:
 
-Display the date associated with the currently visible match or group of matches.
+- id
+- title
+- description
+- icon/image URL
+- verification URL (optional)
+- seal type
+- enabled
+- display order
+- created_at
+- updated_at
+
+The seal type should distinguish between:
+- Security indicator.
+- Payment provider.
+- Verified certification.
+- Other approved trust signal.
+
+Only display certification claims when the admin has verified and approved the underlying evidence.
+
+---
+
+# 4. FEATURE TWO: FULL TESTIMONIALS WITH ADMIN MANAGEMENT
+
+## 4.1 Homepage testimonial section
+
+Upgrade the existing testimonial presentation to support complete, authentic customer testimonials.
+
+Each testimonial should support:
+
+- Customer display name.
+- Customer photograph or avatar.
+- Social media handle (optional).
+- Social media platform (optional).
+- Testimonial text.
+- Customer location (optional).
+- Date submitted (optional).
+- Optional external social media profile URL.
+- Featured status.
+- Display status.
+- Display order.
+
+### Homepage design
+
+Create a professional, responsive testimonial section.
+
+Each testimonial card should display:
+
+1. Customer photograph/avatar.
+2. Customer name.
+3. Optional location.
+4. Full testimonial text.
+5. Optional social media handle.
+6. Optional social media profile link.
+
+Use a clean card layout consistent with Sport VIP Tips' existing design.
+
+If the application already has a testimonial carousel, upgrade and reuse it rather than creating an unnecessary second carousel.
+
+### Interaction requirements
+
+- Support multiple testimonials.
+- Use responsive cards.
+- Support carousel navigation where appropriate.
+- Avoid excessively fast automatic transitions.
+- Pause automatic movement on hover and respect reduced-motion preferences.
+- Ensure mobile users can swipe through testimonials.
+- Avoid truncating testimonials in a way that hides important context.
+
+## 4.2 Admin testimonial management
+
+Add:
+
+**Admin → Website Content → Testimonials**
+
+Admin capabilities:
+
+- Create testimonial.
+- Edit testimonial.
+- Delete testimonial.
+- Upload customer photo.
+- Enter customer name.
+- Enter social media handle.
+- Select social media platform.
+- Enter optional profile URL.
+- Enter location.
+- Enter complete testimonial.
+- Mark as featured.
+- Publish or unpublish.
+- Change display order.
+
+### Consent and authenticity
+
+Implement a consent/verification workflow.
+
+The admin must confirm that:
+- The testimonial was genuinely provided.
+- The customer authorized its publication.
+- The customer approved use of their photograph where applicable.
+- The customer approved publication of their social media handle where applicable.
+
+Add an admin-only consent confirmation field.
+
+Do not publish testimonials without the required consent confirmation.
+
+Do not generate fake testimonials, identities, profile links, photographs, or customer experiences.
+
+Do not imply that a customer's successful prediction experience guarantees future outcomes.
+
+---
+
+# 5. FEATURE THREE: TRUSTED BY / PARTNERS SECTION
+
+## 5.1 Homepage implementation
+
+Add a dedicated section to the homepage titled:
+
+**"Trusted By & Our Partners"**
+
+The section should display approved partner organizations, brands, or collaborators.
+
+Each partner item should support:
+
+- Partner logo/icon/image.
+- Partner name.
+- Optional short description.
+- Optional website URL.
+- Optional link-opening behavior.
+
+### Visual presentation
+
+Use a professional horizontal logo strip or responsive grid.
+
+Design requirements:
+
+- Consistent logo dimensions.
+- Preserve original image aspect ratios.
+- Use appropriate object-fit behavior.
+- Maintain adequate spacing.
+- Ensure logos are legible.
+- Support different image formats.
+- Make the section responsive on mobile.
+
+Each partner logo should be clickable when a valid destination URL is configured.
+
+Open external destinations safely, using appropriate link security attributes.
+
+Do not imply an official partnership, sponsorship, endorsement, or affiliation without authorization.
+
+If there are no published partners, do not display an empty section.
+
+## 5.2 Admin partner management
+
+Add:
+
+**Admin → Website Content → Partners**
+
+The admin must be able to:
+
+- Add a partner.
+- Upload partner logo/icon/image.
+- Enter partner name.
+- Enter optional description.
+- Enter optional website URL.
+- Enable or disable a partner.
+- Set display order.
+- Edit partner details.
+- Delete a partner.
+
+Suggested database fields:
+
+- id
+- name
+- description
+- logo_url
+- website_url
+- is_active
+- display_order
+- created_at
+- updated_at
+
+Only active partners should appear on the public homepage.
+
+Validate external URLs and uploaded image files.
+
+---
+
+# 6. FEATURE FOUR: FOOTER PAYMENT METHODS STRIP
+
+## 6.1 Homepage footer implementation
+
+Add a horizontal payment-method strip to the existing website footer.
+
+The strip should appear above the main footer links or in an appropriate location within the existing footer layout.
+
+Initially support these payment method brands:
+
+1. Visa
+2. Mastercard
+3. Maestro
+4. Google Pay
+5. Apple Pay
+6. M-Pesa
+7. Airtel Money
+
+Use official or appropriately licensed payment brand icons wherever available.
+
+Do not create inaccurate copies of payment logos.
+
+### Visual requirements
+
+- Horizontal layout on desktop.
+- Responsive wrapping or horizontal scrolling on mobile.
+- Consistent icon sizing.
+- Transparent or visually compatible backgrounds.
+- Proper spacing between icons.
+- High-quality SVG or PNG assets where available.
+- Accessible labels for screen readers.
+- No broken image placeholders.
+
+Suggested heading:
+
+**"Secure & Convenient Payment Options"**
+
+Do not display text-heavy descriptions beside every icon.
+
+The goal is a clean, recognizable strip.
+
+## 6.2 Admin payment method management
+
+Add:
+
+**Admin → Website Content → Payment Methods**
+
+The admin must be able to:
+
+- Add a payment method.
+- Enter payment method name.
+- Upload or select its icon.
+- Enable or disable the payment method.
+- Change display order.
+- Edit payment method information.
+- Delete a payment method.
+
+Required fields:
+
+- id
+- name
+- icon_url
+- is_active
+- display_order
+- created_at
+- updated_at
+
+### Initial payment methods
+
+Seed or configure these initial entries if they do not already exist:
+
+- Visa
+- Mastercard
+- Maestro
+- Google Pay
+- Apple Pay
+- M-Pesa
+- Airtel Money
+
+Avoid creating duplicate records if equivalent entries already exist.
+
+### Critical distinction: Displayed payment logos versus actual payment availability
+
+The footer strip is a presentation feature.
+
+It must not independently determine which payment channels are available during checkout.
+
+The actual checkout availability must continue to come from the existing country-specific payment configuration and provider integrations.
 
 For example:
+- A payment method may appear in the footer as a supported payment brand.
+- That does not mean it is available in every country.
+- A payment method must only appear as a selectable checkout option when the existing provider configuration confirms its availability.
 
-WINNING HISTORY
+Do not change Kora Pay or Paystack payment routing as part of this feature unless a specific integration defect is discovered.
 
-Yesterday — 18 December 2026
+Preserve existing payment initialization, verification, webhook, and subscription activation logic.
 
-As the carousel moves to records from another date, update the displayed date automatically.
+### Optional future enhancement
 
-Use actual database dates. The example is illustrative.
+If the existing architecture supports it without unnecessary complexity, allow an admin to associate a display payment method with one or more countries.
 
-### Match cards
+This must remain separate from the actual provider/channel availability configuration.
 
-Each card should display:
+Do not introduce a second source of truth for payment availability.
 
-- Home team vs Away team.
-- Predicted outcome.
-- Odds, if available.
-- Actual result or score, if available.
-- A clear WON indicator.
+---
 
-Do not fabricate scores or match outcomes.
+# 7. DATABASE AND BACKEND IMPLEMENTATION
 
-## 4. Automatic Animation
+Implement persistent storage for all four content types using the existing database and migration conventions.
 
-Implement a slow, continuous horizontal movement from left to right.
+Before creating tables, inspect whether equivalent tables or models already exist.
 
-The movement should be smooth and visually unobtrusive.
+Suggested entities:
+
+- trust_seals
+- testimonials
+- partners
+- payment_method_display_items
+
+Adapt naming to existing conventions.
+
+### Backend requirements
+
+Implement secure CRUD operations for each entity.
+
+Public endpoints or existing public content services should return only published/active records.
+
+Admin endpoints must require authenticated admin authorization.
+
+Validate all submitted data on the backend.
+
+### Security requirements
+
+- Do not expose admin-only fields in public responses.
+- Validate uploaded file MIME types and extensions.
+- Enforce reasonable image size limits.
+- Use the existing secure file-storage mechanism.
+- Prevent unauthorized image/file uploads.
+- Validate external URLs.
+- Prevent stored XSS in testimonial text, descriptions, and other content.
+- Render text safely.
+- Avoid accepting arbitrary HTML unless the existing application has an approved sanitization mechanism.
+- Use parameterized database operations or the existing ORM.
+- Preserve existing role-based access control.
+
+### Data integrity
+
+- Prevent invalid or duplicate records where appropriate.
+- Ensure display ordering is deterministic.
+- Handle deleted or unavailable image assets gracefully.
+- Avoid breaking the homepage if one record contains invalid optional data.
+
+---
+
+# 8. ADMIN DASHBOARD UI/UX
+
+All four management interfaces must use the existing admin dashboard design system.
+
+Add a logical navigation group:
+
+**Website Content**
+- Trust Seals
+- Testimonials
+- Partners
+- Payment Methods
+
+Each management page should provide:
+
+- Page title.
+- Add New button.
+- Search or filtering where useful.
+- Data table or card list.
+- Edit action.
+- Delete action with confirmation.
+- Enable/disable control.
+- Display-order management.
+- Loading state.
+- Empty state.
+- Success and error feedback.
+
+### Create/edit forms
+
+Use clear validation and appropriate input controls.
+
+For image uploads:
+- Show an image preview.
+- Validate file type and size.
+- Allow replacement of an existing image.
+- Show upload progress where supported.
+- Prevent saving an invalid image URL.
+- Reuse the existing storage implementation.
+
+For testimonials, include the consent confirmation control.
+
+For trust seals, include the seal type and verification URL.
+
+For partners, include partner name and optional external URL.
+
+For payment methods, require a name and icon.
+
+Ensure the admin can manage these features without manually editing database records.
+
+---
+
+# 9. HOMEPAGE SECTION ORDER AND DESIGN CONSISTENCY
+
+Inspect the current homepage before deciding final placement.
+
+Recommended logical order:
+
+1. Existing hero section.
+2. Existing free predictions.
+3. Existing VIP subscription plans.
+4. Existing Winning History.
+5. Trust Seals / Security Indicators.
+6. Testimonials.
+7. Trusted By / Partners.
+8. Existing FAQ or supporting content.
+9. Footer payment methods strip.
+10. Existing footer links and legal information.
+
+This is a recommendation, not a requirement to duplicate existing sections.
+
+If similar sections already exist, upgrade and reuse them.
+
+Maintain Sport VIP Tips' existing brand identity:
+- Premium football/sports aesthetic.
+- Dark visual foundation where already used.
+- Existing brand accent colors.
+- Consistent typography.
+- Consistent card styling.
+- Responsive mobile-first layout.
+
+Do not introduce unrelated visual redesigns.
+
+---
+
+# 10. PERFORMANCE AND ACCESSIBILITY
+
+Ensure the new sections do not degrade homepage performance.
 
 Requirements:
 
-- Automatically scroll through winning match cards.
-- Move slowly enough for users to read the information.
-- Avoid abrupt jumps.
-- Avoid unnecessary flashing or bouncing.
-- Provide a seamless looping experience when enough records exist.
-- Maintain a consistent card size and spacing.
+- Optimize uploaded images.
+- Use appropriate responsive image sizes.
+- Lazy-load below-the-fold images.
+- Avoid unnecessarily large image assets.
+- Prevent layout shifts.
+- Cache public content appropriately.
+- Invalidate or refresh cache when admin content changes.
+- Avoid unnecessary API requests.
+- Reuse existing data-fetching mechanisms.
 
-Choose an appropriate animation duration based on the number of cards and total content width.
+Accessibility:
+- Provide meaningful image alt text.
+- Use accessible labels for icons.
+- Maintain adequate color contrast.
+- Ensure keyboard navigation works.
+- Provide visible focus indicators.
+- Respect reduced-motion preferences.
+- Ensure carousels have accessible controls.
 
-Do not advance so quickly that users cannot read the match details.
+Do not lazy-load the primary hero assets if doing so would negatively affect the initial page experience.
 
-If there are not enough records to create a meaningful continuous carousel, display the available records without artificial duplication or excessive movement.
+---
 
-### Animation direction
+# 11. TESTING AND ACCEPTANCE CRITERIA
 
-The carousel should move horizontally from left to right.
+Implement and execute tests covering all four features.
 
-When the end of the available records is reached, continue smoothly from the beginning.
+## Trust Seals
+- [ ] Admin can create a trust seal.
+- [ ] Admin can edit it.
+- [ ] Admin can enable and disable it.
+- [ ] Admin can change display order.
+- [ ] Public homepage displays only approved active records.
+- [ ] Unsupported certifications cannot be presented as verified claims without admin verification.
+- [ ] HTTPS indicator reflects the actual connection state.
 
-If implementing a seamless loop requires duplicated visual elements, ensure the duplicated elements are not duplicated in the underlying data or accessibility tree.
+## Testimonials
+- [ ] Admin can create testimonials.
+- [ ] Admin can upload photographs.
+- [ ] Admin can add social media handles and profile links.
+- [ ] Consent confirmation is required before publication.
+- [ ] Admin can edit, unpublish, and delete testimonials.
+- [ ] Full testimonial text displays correctly.
+- [ ] Public homepage excludes unpublished testimonials.
+- [ ] Carousel and mobile behavior work correctly.
 
-## 5. Dynamic Date Changes
+## Partners
+- [ ] Admin can create a partner.
+- [ ] Admin can upload a logo.
+- [ ] Admin can add an optional website link.
+- [ ] Admin can edit and delete partners.
+- [ ] Active partners display on the homepage.
+- [ ] Inactive partners do not appear publicly.
+- [ ] Invalid links are handled safely.
+- [ ] Logos render correctly on mobile and desktop.
 
-This is a mandatory requirement.
+## Payment Methods
+- [ ] Admin can add a payment method.
+- [ ] Admin can upload or select an icon.
+- [ ] Admin can edit and delete payment methods.
+- [ ] Admin can enable and disable methods.
+- [ ] Admin can change display order.
+- [ ] Footer displays active payment method icons.
+- [ ] All seven initial payment brands are supported.
+- [ ] Mobile footer layout works correctly.
+- [ ] Display icons do not change actual checkout availability.
+- [ ] Existing Kora Pay and Paystack integrations remain functional.
 
-The displayed date must change as the visible winning matches change.
+## Regression testing
+- [ ] Homepage loads correctly.
+- [ ] Footer links still work.
+- [ ] Registration and login still work.
+- [ ] Subscription plans still load correctly.
+- [ ] Country-aware pricing remains correct.
+- [ ] Kora Pay checkout remains functional.
+- [ ] Paystack checkout remains functional.
+- [ ] Admin authentication and authorization remain intact.
+- [ ] No unrelated functionality is broken.
 
-For example:
+Do not mark a test as passed unless it has actually been executed.
 
-- Carousel initially displays matches from 18 December.
-- As the carousel moves to matches from 17 December, the date indicator changes to 17 December.
-- As it moves to 16 December, the indicator changes to 16 December.
+---
 
-The date indicator must be derived from the actual match date of the currently active or most prominently visible card.
+# 12. IMPLEMENTATION DELIVERABLES
 
-Do not use the current system date as a permanent heading.
+When finished, provide:
 
-Do not simply cycle dates using a timer independently of the displayed cards.
+1. Summary of the four implemented features.
+2. List of files created and modified.
+3. Database migrations and schema changes.
+4. New or modified API endpoints.
+5. Admin dashboard navigation and management pages.
+6. Homepage and footer changes.
+7. Image-storage implementation details.
+8. Tests executed and their actual results.
+9. Any manual configuration required.
+10. Any outstanding limitations.
 
-The date and carousel position must remain synchronized.
+Include screenshots of the homepage and admin management pages if the development environment supports them.
 
-If multiple matches share a date, display the date once while those matches are the active visible group.
+---
 
-## 6. Animation and Interaction
+# 13. FINAL EXECUTION INSTRUCTIONS
 
-Implement:
+Implement the features incrementally.
 
-- Smooth automatic movement.
-- Pause animation when the user hovers over the carousel on desktop.
-- Resume when the pointer leaves.
-- Pause or reduce movement when the page is not visible, where supported by the existing architecture.
-- Support touch-based horizontal swiping on mobile.
-- Allow users to manually navigate through the records.
-- Respect the user's reduced-motion accessibility preference.
+Recommended implementation sequence:
 
-Ensure that manually interacting with the carousel does not cause sudden jumps or incorrect date indicators.
+**Milestone 1:** Database models, migrations, backend CRUD, and authorization.
 
-Use the application's existing animation library if one is already installed.
+**Milestone 2:** Admin management interfaces for all four content types.
 
-Do not add a new dependency unless necessary.
+**Milestone 3:** Homepage trust seals, testimonials, and partner section.
 
-## 7. Responsive Design
+**Milestone 4:** Footer payment methods strip.
 
-Desktop:
-- Display multiple match cards simultaneously.
-- Keep the date indicator clearly visible.
-- Use smooth continuous movement.
+**Milestone 5:** Responsive design, performance, accessibility, and regression tests.
 
-Tablet:
-- Display fewer cards according to available width.
-- Maintain readable match details.
+Use minimal diffs and preserve the existing architecture.
 
-Mobile:
-- Display appropriately sized cards.
-- Avoid horizontal overflow outside the carousel.
-- Support touch swiping.
-- Keep date and match information readable.
+Do not invent certifications, testimonials, partners, customer identities, or security claims.
 
-## 8. Data Refresh
+Do not hard-code admin-managed content.
 
-The carousel must reflect changes made by administrators.
+Do not change existing payment processing behavior.
 
-When a match is marked WON:
+Do not deploy unverified changes.
 
-- It should become eligible for Winning History.
-- It should appear according to its actual match date.
-- It should be sorted into the correct chronological position.
+Commit verified changes to the correct working branch and report the commit hash.
 
-When a winning result is corrected or changed:
-
-- Refresh the affected record.
-- Remove it if it no longer qualifies as WON.
-- Update its displayed details.
-
-Use the existing data-fetching and caching conventions.
-
-If realtime database subscriptions already exist, reuse them where appropriate. Otherwise, use reasonable cache invalidation or periodic refresh without excessive requests.
-
-## 9. Empty and Error States
-
-If no winning matches exist:
-
-Display a clean empty state:
-
-"No winning results available yet."
-
-If data loading fails:
-
-Display a non-disruptive error message and provide a retry mechanism.
-
-While loading, use skeleton cards or the existing loading component.
-
-Do not display hard-coded winning records as fallback content.
-
-## 10. Performance and Accessibility
-
-- Animate using efficient CSS transforms or the existing animation framework.
-- Avoid unnecessary React re-renders.
-- Avoid continuously updating state on every animation frame.
-- Update the active date only when the active visible date changes.
-- Keep the carousel accessible to keyboard and screen-reader users.
-- Use appropriate labels for manual navigation.
-- Respect reduced-motion settings.
-- Avoid duplicate accessible announcements from cloned loop elements.
-
-## 11. Testing Requirements
-
-Test:
-
-1. Winning matches are retrieved from the actual database.
-2. Only matches marked WON are displayed.
-3. Latest winning date appears first.
-4. Yesterday's records appear first when available.
-5. If yesterday has no wins, the latest available date is used.
-6. Records are ordered correctly within dates.
-7. The date indicator changes as the visible date changes.
-8. Multiple matches on the same date display the same date heading.
-9. The carousel moves smoothly from left to right.
-10. The carousel loops correctly.
-11. Hover pauses animation.
-12. Touch scrolling works on mobile.
-13. Reduced-motion preferences are respected.
-14. Empty and error states work.
-15. Newly marked winning matches appear after refresh.
-16. Corrected or removed winning records disappear appropriately.
-17. Existing match management and subscription functionality remain unchanged.
-
-Use actual database records in integration tests or controlled test fixtures.
-
-## 12. Implementation Constraints
-
-- Inspect before modifying.
-- Minimal diffs.
-- Reuse existing components and APIs.
-- Do not hard-code match data.
-- Do not hard-code dates.
-- Do not invent scores or odds.
-- Do not change how administrators mark matches as WON.
-- Do not modify unrelated database fields.
-- Do not break existing match history functionality.
-- Do not introduce unnecessary dependencies.
-
-## 13. Completion Report
-
-Provide:
-
-1. Existing Winning History architecture.
-2. Database fields used to identify winning matches.
-3. API or query changes.
-4. Files modified.
-5. Carousel animation implementation.
-6. Date synchronization implementation.
-7. Mobile behavior.
-8. Tests performed and results.
-9. Performance considerations.
-10. Any remaining limitations.
-
-Begin with the repository audit. Implement incrementally and verify the database filtering, chronological ordering, animation, and date synchronization before declaring the work complete.
+**The final result must allow an authorized administrator to manage every trust seal, testimonial, partner, and footer payment method directly from the admin dashboard, with the public website updating from the saved configuration.**

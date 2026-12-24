@@ -20,17 +20,14 @@ export function todayISOInTimezone(timeZone = "Africa/Nairobi") {
   }
 }
 
-export function dateRangeInTimezone(daysBack: number, timeZone = "Africa/Nairobi") {
+export function dateRangeInTimezone(daysBack: number, timeZone = "Africa/Nairobi", daysForward = 0) {
   const dates: string[] = [];
-  const now = new Date();
-  for (let i = daysBack; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    try {
-      dates.push(new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d));
-    } catch {
-      dates.push(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(d));
-    }
+  const [year, month, day] = todayISOInTimezone(timeZone).split("-").map(Number);
+  const today = new Date(Date.UTC(year, month - 1, day));
+  for (let offset = -daysBack; offset <= daysForward; offset++) {
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + offset);
+    dates.push(date.toISOString().slice(0, 10));
   }
   return dates;
 }

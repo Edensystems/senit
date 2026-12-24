@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SITE_NAME } from "@/lib/site-config";
+import SocialLinks from "./SocialLinks";
 
 export default function Navbar({ session, vip }: { session: { userId: string; role: string } | null; vip: { active: boolean; subscription: any } | null }) {
   const [open, setOpen] = useState(false);
@@ -17,8 +18,8 @@ export default function Navbar({ session, vip }: { session: { userId: string; ro
 
   return (
     <header className="sticky top-0 z-40 bg-sd-bg/95 backdrop-blur border-b border-sd-border">
-      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 font-black tracking-tight text-lg">
+      <div className="max-w-6xl mx-auto px-4 py-2 md:py-0 md:h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Link href="/" className="order-1 flex items-center gap-2 font-black tracking-tight text-lg md:order-none">
           <span className="w-8 h-8 rounded-lg bg-sd-green grid place-items-center text-sd-bg">⚽</span>
           {SITE_NAME}
           <span className="hidden sm:inline ml-2 text-xs font-semibold bg-sd-card border border-sd-border px-2 py-0.5 rounded-full text-sd-muted">VIP Tips</span>
@@ -31,7 +32,9 @@ export default function Navbar({ session, vip }: { session: { userId: string; ro
           {session?.role === "ADMIN" && <Link href="/admin" className="text-sd-gold font-semibold">Admin</Link>}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <SocialLinks className="order-3 w-full shrink-0 justify-center md:order-none md:w-auto md:justify-start" />
+
+        <div className="order-2 flex shrink-0 items-center gap-2 md:order-none">
           {isVip && (
             <span className="hidden sm:inline-flex items-center gap-1 text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 px-2.5 py-1 rounded-full">
               VIP active

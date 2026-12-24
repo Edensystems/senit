@@ -70,14 +70,6 @@ export const planCreateSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export const testimonialSchema = z.object({
-  userName: z.string().trim().min(2).max(100),
-  testimonial: z.string().trim().min(10).max(2000),
-  rating: z.number().int().min(1).max(5).default(5),
-  isPublished: z.boolean().default(false),
-  displayOrder: z.number().int().min(0).default(0),
-});
-
 export const initializePaymentSchema = z.object({
   planId: z.string().uuid(),
   phoneNumber: z.string().trim().min(7).max(20).optional().or(z.literal("")),
