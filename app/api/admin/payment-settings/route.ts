@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { koraAdapter } from "@/lib/payments/kora.adapter";
 import { paystackAdapter, maskSecretKey, ALL_PAYSTACK_CHANNELS } from "@/lib/payments/paystack.adapter";
 import { listCountryPaymentConfigs } from "@/lib/payments/country-config.service";
+import { getAppBaseUrl } from "@/lib/payments/app-url";
 
 function assertAdmin(s: any) {
   if (!s || s.role !== "ADMIN") throw Object.assign(new Error("Forbidden"), { status: 403 });
@@ -47,7 +48,7 @@ export async function GET() {
     }));
   } catch {}
 
-  const appUrl = (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const appUrl = getAppBaseUrl();
 
   const koraEnabledCountries = countries.filter((c) => c.koraEnabled).map((c) => c.countryCode);
   const paystackEnabledCountries = countries.filter((c) => c.paystackEnabled).map((c) => c.countryCode);
@@ -78,7 +79,7 @@ export async function GET() {
             (process.env.PAYSTACK_SECRET_KEY && process.env.PAYSTACK_SECRET_KEY !== "sk_test_replace_me")
         ),
         webhookUrl: `${appUrl}/api/payments/paystack/webhook`,
-        callbackUrl: `${appUrl}/api/payments/paystack/callback`,
+        callbackUrl: `${appUrl}/payment/result?ref={reference}&provider=PAYSTACK`,
         supportedCurrencies: paystackAdapter.getSupportedCurrencies(),
         availableChannels: ALL_PAYSTACK_CHANNELS,
         enabledCountries: paystackEnabledCountries,

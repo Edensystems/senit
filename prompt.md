@@ -1,675 +1,315 @@
-# SYSTEM PROMPT: IMPLEMENT TRUST SIGNALS, TESTIMONIAL MANAGEMENT, PARTNERS & PAYMENT METHOD ICONS — SPORT VIP TIPS
+# SYSTEM PROMPT: FIX PAYSTACK PRODUCTION CALLBACK AND REDIRECT URL — SPORT VIP TIPS
 
-## 1. ROLE AND OBJECTIVE
+## 1. ROLE
 
-Act as a senior full-stack engineer, UI/UX designer, database architect, and application security engineer.
+Act as a senior Next.js full-stack engineer specializing in payment integrations, production deployment, Paystack API integration, and secure payment processing.
 
-Your task is to implement four interconnected features in the existing **Sport VIP Tips** platform:
+Your task is to investigate and permanently fix a production redirect issue affecting successful Paystack transactions on the Sport VIP Tips platform.
 
-1. Trust Seals and Security Indicators.
-2. Full Testimonials with Admin Management.
-3. Trusted By / Partners Section with Admin Management.
-4. Footer Payment Methods Strip with Admin Management.
+**Production website:**
+https://www.sportstips.space
 
-Website branding: **Sport VIP Tips**
+**Incorrect production configuration currently observed:**
 
-The objective is to improve customer confidence, establish credibility, communicate supported payment options, and strengthen conversion.
+`NEXT_PUBLIC_APP_URL=https://localhost:8080/payment/result?ref=SD-20261228-03D12D67&provider=PAYSTACK`
 
-These features must be fully integrated into the existing application and controlled through the admin dashboard.
+The application is incorrectly redirecting successful production payments toward a localhost URL.
 
-**Do not build a separate application or replace existing functionality.**
+The expected behavior is to redirect users to:
 
----
+`https://www.sportstips.space/payment/result?ref=TRANSACTION_REFERENCE&provider=PAYSTACK`
 
-# 2. FIRST: AUDIT THE EXISTING APPLICATION
+Where `TRANSACTION_REFERENCE` is the actual reference generated for that payment.
 
-Before editing any files, inspect:
+## 2. FIRST: AUDIT THE EXISTING PAYMENT ARCHITECTURE
 
-- Existing frontend framework and component structure.
-- Homepage layout and section ordering.
-- Footer component.
-- Admin dashboard navigation and layout.
-- Admin authentication and authorization.
-- Database schema and migration conventions.
-- Existing image/file upload implementation.
-- Existing API routes and backend services.
-- Existing Kora Pay and Paystack integrations.
-- Existing country-specific payment configuration.
-- Current design system, typography, colors, and reusable components.
+Before changing anything, inspect the existing implementation.
 
-Identify reusable components and existing patterns.
+Identify:
 
-Produce a short implementation plan before making changes.
+- Next.js version and routing architecture (App Router or Pages Router).
+- Deployment platform and production environment configuration.
+- Where `NEXT_PUBLIC_APP_URL` is defined and consumed.
+- Paystack payment initialization endpoint.
+- Paystack authorization URL generation.
+- Paystack callback URL construction.
+- Payment result page and routing logic.
+- Paystack transaction verification endpoint.
+- Paystack webhook implementation.
+- Subscription activation logic.
+- Payment reference generation and database storage.
+- Existing Kora Pay integration.
 
-### Engineering requirements
+Search the entire repository for:
 
-- Follow the existing architecture.
-- Reuse existing authentication, upload services, API conventions, and UI components.
-- Make minimal, targeted changes.
-- Do not introduce duplicate functionality.
-- Do not hard-code admin-managed content.
-- Preserve existing homepage, footer, payment, authentication, and subscription functionality.
-- Use database-backed content with appropriate caching and invalidation.
+- `NEXT_PUBLIC_APP_URL`
+- `localhost:8080`
+- `localhost`
+- `callback_url`
+- `callbackUrl`
+- `PAYSTACK`
+- `payment/result`
+- Paystack initialization and verification calls.
 
----
+Identify every location that could generate or override a payment redirect URL.
 
-# 3. FEATURE ONE: TRUST SEALS AND SECURITY INDICATORS
+Do not assume the environment variable is the only cause.
 
-## 3.1 Homepage implementation
+## 3. CORRECT PRODUCTION URL CONFIGURATION
 
-Introduce a visually consistent trust and security section.
+The production application must use:
 
-Possible indicators include:
+`https://www.sportstips.space`
 
-- SSL / HTTPS Secure Connection.
-- Secure Payment Processing.
-- Verified Payment Provider.
-- Payment Gateway branding.
-- Other independently verified security or compliance credentials.
+Update the production environment configuration:
 
-Use small, professionally designed badges or icons.
+`NEXT_PUBLIC_APP_URL=https://www.sportstips.space`
 
-Suggested presentation:
+If the backend already has a server-only application URL variable, use or introduce a clearly defined variable such as:
 
-- A lock icon with "Secure Connection".
-- A payment-related icon with "Secure Payment Processing".
-- Verified provider badges where the provider relationship and branding are confirmed.
+`APP_BASE_URL=https://www.sportstips.space`
 
-### Important verification rules
+### Environment requirements
 
-Do not fabricate:
-- SSL certifications.
-- Security certifications.
-- Payment-provider certifications.
-- Regulatory approvals.
-- "Verified by" claims.
-- Third-party endorsements.
+- Production must never use localhost as its public application URL.
+- Local development must continue supporting its existing localhost URL.
+- Staging must use its own configured domain.
+- Remove hard-coded production and localhost URLs from application logic.
+- Do not rely on frontend environment variables as the authoritative source for payment callback generation.
+- Normalize the base URL by removing trailing slashes.
+- Validate that production URLs use HTTPS.
+- Fail safely if the production application URL is missing or invalid.
 
-An HTTPS lock indicator may be displayed when the live website is served securely over HTTPS.
+**Important:** `NEXT_PUBLIC_APP_URL` is a build-time exposed Next.js environment variable. Inspect whether the application embeds its value during the production build. Ensure the deployed build and runtime environment are consistent.
 
-A payment provider's logo may be displayed to identify an integrated provider, but must not be represented as an independent security certification.
+Use a server-only configuration for payment callback generation wherever possible.
 
-Use only approved provider branding and assets.
+## 4. FIX PAYSTACK PAYMENT INITIALIZATION
 
-## 3.2 Admin management
+Inspect the existing Paystack initialization implementation.
 
-Add a new admin management section:
+When the backend initializes a Paystack transaction, it must construct the callback URL using the validated server-side application base URL.
 
-**Admin → Website Content → Trust Seals**
+Expected callback format:
 
-The admin must be able to:
+`https://www.sportstips.space/payment/result?ref=SD-TRANSACTION-REFERENCE&provider=PAYSTACK`
 
-- Add a trust seal.
-- Edit an existing seal.
-- Upload or select an icon/image.
-- Enter a seal title.
-- Enter a short description.
-- Configure an optional verification or destination URL.
-- Enable or disable a seal.
-- Change its display order.
-- Delete a seal.
-
-Suggested data structure:
-
-- id
-- title
-- description
-- icon/image URL
-- verification URL (optional)
-- seal type
-- enabled
-- display order
-- created_at
-- updated_at
+The transaction reference must be URL-encoded safely.
 
-The seal type should distinguish between:
-- Security indicator.
-- Payment provider.
-- Verified certification.
-- Other approved trust signal.
+Example implementation concept:
 
-Only display certification claims when the admin has verified and approved the underlying evidence.
+```typescript
+const appBaseUrl = process.env.APP_BASE_URL;
 
----
+if (!appBaseUrl) {
+  throw new Error("APP_BASE_URL is not configured");
+}
 
-# 4. FEATURE TWO: FULL TESTIMONIALS WITH ADMIN MANAGEMENT
+const normalizedBaseUrl = appBaseUrl.replace(/\/+$/, "");
 
-## 4.1 Homepage testimonial section
+const callbackUrl = new URL("/payment/result", normalizedBaseUrl);
 
-Upgrade the existing testimonial presentation to support complete, authentic customer testimonials.
+callbackUrl.searchParams.set("ref", paymentReference);
+callbackUrl.searchParams.set("provider", "PAYSTACK");
+```
 
-Each testimonial should support:
+Adapt this example to the existing codebase and conventions.
 
-- Customer display name.
-- Customer photograph or avatar.
-- Social media handle (optional).
-- Social media platform (optional).
-- Testimonial text.
-- Customer location (optional).
-- Date submitted (optional).
-- Optional external social media profile URL.
-- Featured status.
-- Display status.
-- Display order.
+Pass the generated callback URL to Paystack through its existing transaction initialization API.
 
-### Homepage design
+Do not append the payment reference twice or introduce malformed query strings.
 
-Create a professional, responsive testimonial section.
+### Critical validation
 
-Each testimonial card should display:
+Before sending the initialization request, verify:
 
-1. Customer photograph/avatar.
-2. Customer name.
-3. Optional location.
-4. Full testimonial text.
-5. Optional social media handle.
-6. Optional social media profile link.
+- The callback URL is valid.
+- The callback hostname matches the configured production domain.
+- HTTPS is used in production.
+- The reference is the same reference saved in the database.
+- The provider is PAYSTACK.
 
-Use a clean card layout consistent with Sport VIP Tips' existing design.
+Do not allow an untrusted browser-supplied URL to override the server-generated callback URL.
 
-If the application already has a testimonial carousel, upgrade and reuse it rather than creating an unnecessary second carousel.
+## 5. FIX THE PAYMENT RESULT PAGE
 
-### Interaction requirements
+Ensure the existing route works correctly:
 
-- Support multiple testimonials.
-- Use responsive cards.
-- Support carousel navigation where appropriate.
-- Avoid excessively fast automatic transitions.
-- Pause automatic movement on hover and respect reduced-motion preferences.
-- Ensure mobile users can swipe through testimonials.
-- Avoid truncating testimonials in a way that hides important context.
+`/payment/result`
 
-## 4.2 Admin testimonial management
+The page must support:
 
-Add:
+- `ref`
+- `provider`
 
-**Admin → Website Content → Testimonials**
+Example:
 
-Admin capabilities:
+`https://www.sportstips.space/payment/result?ref=SD-20261228-03D12D67&provider=PAYSTACK`
 
-- Create testimonial.
-- Edit testimonial.
-- Delete testimonial.
-- Upload customer photo.
-- Enter customer name.
-- Enter social media handle.
-- Select social media platform.
-- Enter optional profile URL.
-- Enter location.
-- Enter complete testimonial.
-- Mark as featured.
-- Publish or unpublish.
-- Change display order.
+The page must:
 
-### Consent and authenticity
+1. Read the transaction reference.
+2. Identify the payment provider.
+3. Retrieve the existing payment record.
+4. Initiate or retrieve server-side transaction verification.
+5. Display an appropriate processing state.
+6. Display success only after the backend confirms successful payment.
+7. Display pending or failed states accurately.
+8. Show an appropriate retry or support message where necessary.
 
-Implement a consent/verification workflow.
+Do not activate a subscription simply because the user arrived at the success page.
 
-The admin must confirm that:
-- The testimonial was genuinely provided.
-- The customer authorized its publication.
-- The customer approved use of their photograph where applicable.
-- The customer approved publication of their social media handle where applicable.
+### Payment verification
 
-Add an admin-only consent confirmation field.
+Paystack transaction verification must happen on the backend using the secret API key.
 
-Do not publish testimonials without the required consent confirmation.
+Never expose the Paystack secret key to the browser.
 
-Do not generate fake testimonials, identities, profile links, photographs, or customer experiences.
+Ensure the reference returned from Paystack matches the original transaction reference stored in the database.
 
-Do not imply that a customer's successful prediction experience guarantees future outcomes.
+Only verified successful transactions may activate subscriptions.
 
----
+Preserve existing:
+- Payment status transitions.
+- Database transaction handling.
+- Webhook processing.
+- Idempotency protection.
+- Subscription activation.
+- Subscription expiry calculations.
 
-# 5. FEATURE THREE: TRUSTED BY / PARTNERS SECTION
+## 6. HANDLE PRODUCTION AND DEVELOPMENT ENVIRONMENTS SAFELY
 
-## 5.1 Homepage implementation
+Implement environment-aware URL resolution.
 
-Add a dedicated section to the homepage titled:
+Expected behavior:
 
-**"Trusted By & Our Partners"**
+| Environment | Application base URL |
+|---|---|
+| Production | https://www.sportstips.space |
+| Local development | Existing configured localhost URL |
+| Staging | Configured staging domain |
 
-The section should display approved partner organizations, brands, or collaborators.
+Do not hard-code `localhost` into production fallbacks.
 
-Each partner item should support:
+If a production URL is invalid, fail with a clear server-side configuration error rather than silently redirecting to localhost.
 
-- Partner logo/icon/image.
-- Partner name.
-- Optional short description.
-- Optional website URL.
-- Optional link-opening behavior.
+If the hosting platform provides a deployment hostname, do not automatically trust it as the public domain without checking the configured canonical domain.
 
-### Visual presentation
+## 7. CHECK KORA PAY FOR REGRESSIONS
 
-Use a professional horizontal logo strip or responsive grid.
+This fix is primarily for Paystack.
 
-Design requirements:
+However, inspect the shared payment URL configuration to determine whether Kora Pay uses the same application URL.
 
-- Consistent logo dimensions.
-- Preserve original image aspect ratios.
-- Use appropriate object-fit behavior.
-- Maintain adequate spacing.
-- Ensure logos are legible.
-- Support different image formats.
-- Make the section responsive on mobile.
+If it does:
 
-Each partner logo should be clickable when a valid destination URL is configured.
+- Ensure its production callback and return URLs also use the correct production domain.
+- Preserve its existing provider-specific callback structure.
+- Do not change Kora Pay request parameters unnecessarily.
+- Do not break existing country-specific payment routing.
 
-Open external destinations safely, using appropriate link security attributes.
+Do not merge provider-specific callback logic into one generic implementation if the providers require different callback formats.
 
-Do not imply an official partnership, sponsorship, endorsement, or affiliation without authorization.
+## 8. SECURITY REQUIREMENTS
 
-If there are no published partners, do not display an empty section.
+- Do not trust arbitrary callback URLs supplied by the client.
+- Prevent open redirect vulnerabilities.
+- Validate provider and transaction references.
+- Do not expose payment secret keys.
+- Do not mark payments successful based on query parameters.
+- Preserve Paystack webhook signature validation.
+- Prevent duplicate subscription activation.
+- Do not weaken existing authentication or authorization.
+- Do not log secret keys or sensitive payment information.
 
-## 5.2 Admin partner management
+## 9. TESTING REQUIREMENTS
 
-Add:
+Add or update tests for the following cases.
 
-**Admin → Website Content → Partners**
+### Production configuration
 
-The admin must be able to:
+- [ ] Production base URL resolves to `https://www.sportstips.space`.
+- [ ] No production callback contains localhost.
+- [ ] Callback URL uses HTTPS.
+- [ ] Reference is correctly encoded.
+- [ ] Provider parameter is PAYSTACK.
+- [ ] Missing APP_BASE_URL produces a clear configuration error.
+- [ ] Invalid production URL is rejected.
 
-- Add a partner.
-- Upload partner logo/icon/image.
-- Enter partner name.
-- Enter optional description.
-- Enter optional website URL.
-- Enable or disable a partner.
-- Set display order.
-- Edit partner details.
-- Delete a partner.
+### Payment initialization
 
-Suggested database fields:
+- [ ] Paystack initialization receives the correct production callback URL.
+- [ ] Reference matches the database payment record.
+- [ ] Client cannot override the callback URL.
+- [ ] Local development still works.
 
-- id
-- name
-- description
-- logo_url
-- website_url
-- is_active
-- display_order
-- created_at
-- updated_at
+### Payment result
 
-Only active partners should appear on the public homepage.
+- [ ] Successful verified payment displays success.
+- [ ] Pending payment displays processing/pending.
+- [ ] Failed payment displays failure.
+- [ ] Invalid reference is rejected.
+- [ ] Unverified payment cannot activate a subscription.
+- [ ] Duplicate verification does not activate duplicate subscriptions.
 
-Validate external URLs and uploaded image files.
+### Regression tests
 
----
+- [ ] Kora Pay remains functional.
+- [ ] Existing payment webhooks still work.
+- [ ] Existing subscription activation works.
+- [ ] Existing country-specific checkout works.
+- [ ] Existing registration and login functionality remain unaffected.
 
-# 6. FEATURE FOUR: FOOTER PAYMENT METHODS STRIP
+Do not mark tests as passed unless actually executed.
 
-## 6.1 Homepage footer implementation
+## 10. PRODUCTION DEPLOYMENT INSTRUCTIONS
 
-Add a horizontal payment-method strip to the existing website footer.
+After implementation:
 
-The strip should appear above the main footer links or in an appropriate location within the existing footer layout.
+1. Identify where production environment variables are configured.
+2. Update the production variable:
 
-Initially support these payment method brands:
+   `NEXT_PUBLIC_APP_URL=https://www.sportstips.space`
 
-1. Visa
-2. Mastercard
-3. Maestro
-4. Google Pay
-5. Apple Pay
-6. M-Pesa
-7. Airtel Money
+3. Configure the server-only variable if introduced:
 
-Use official or appropriately licensed payment brand icons wherever available.
+   `APP_BASE_URL=https://www.sportstips.space`
 
-Do not create inaccurate copies of payment logos.
+4. Remove any conflicting production configuration pointing to localhost.
+5. Trigger a fresh production build and deployment if the variable is embedded at build time.
+6. Verify the deployed application is using the correct canonical domain.
+7. Perform a Paystack test transaction using the provider's supported test environment or a controlled production verification procedure.
+8. Confirm the callback redirects to:
 
-### Visual requirements
+   `https://www.sportstips.space/payment/result?ref=...&provider=PAYSTACK`
 
-- Horizontal layout on desktop.
-- Responsive wrapping or horizontal scrolling on mobile.
-- Consistent icon sizing.
-- Transparent or visually compatible backgrounds.
-- Proper spacing between icons.
-- High-quality SVG or PNG assets where available.
-- Accessible labels for screen readers.
-- No broken image placeholders.
+9. Verify the payment on the backend and confirm the subscription is activated exactly once.
 
-Suggested heading:
+Do not expose secret keys or test credentials in logs or source control.
 
-**"Secure & Convenient Payment Options"**
+Do not make a real charge simply to test a redirect unless explicitly authorized.
 
-Do not display text-heavy descriptions beside every icon.
-
-The goal is a clean, recognizable strip.
-
-## 6.2 Admin payment method management
-
-Add:
-
-**Admin → Website Content → Payment Methods**
-
-The admin must be able to:
-
-- Add a payment method.
-- Enter payment method name.
-- Upload or select its icon.
-- Enable or disable the payment method.
-- Change display order.
-- Edit payment method information.
-- Delete a payment method.
-
-Required fields:
-
-- id
-- name
-- icon_url
-- is_active
-- display_order
-- created_at
-- updated_at
-
-### Initial payment methods
-
-Seed or configure these initial entries if they do not already exist:
-
-- Visa
-- Mastercard
-- Maestro
-- Google Pay
-- Apple Pay
-- M-Pesa
-- Airtel Money
-
-Avoid creating duplicate records if equivalent entries already exist.
-
-### Critical distinction: Displayed payment logos versus actual payment availability
-
-The footer strip is a presentation feature.
-
-It must not independently determine which payment channels are available during checkout.
-
-The actual checkout availability must continue to come from the existing country-specific payment configuration and provider integrations.
-
-For example:
-- A payment method may appear in the footer as a supported payment brand.
-- That does not mean it is available in every country.
-- A payment method must only appear as a selectable checkout option when the existing provider configuration confirms its availability.
-
-Do not change Kora Pay or Paystack payment routing as part of this feature unless a specific integration defect is discovered.
-
-Preserve existing payment initialization, verification, webhook, and subscription activation logic.
-
-### Optional future enhancement
-
-If the existing architecture supports it without unnecessary complexity, allow an admin to associate a display payment method with one or more countries.
-
-This must remain separate from the actual provider/channel availability configuration.
-
-Do not introduce a second source of truth for payment availability.
-
----
-
-# 7. DATABASE AND BACKEND IMPLEMENTATION
-
-Implement persistent storage for all four content types using the existing database and migration conventions.
-
-Before creating tables, inspect whether equivalent tables or models already exist.
-
-Suggested entities:
-
-- trust_seals
-- testimonials
-- partners
-- payment_method_display_items
-
-Adapt naming to existing conventions.
-
-### Backend requirements
-
-Implement secure CRUD operations for each entity.
-
-Public endpoints or existing public content services should return only published/active records.
-
-Admin endpoints must require authenticated admin authorization.
-
-Validate all submitted data on the backend.
-
-### Security requirements
-
-- Do not expose admin-only fields in public responses.
-- Validate uploaded file MIME types and extensions.
-- Enforce reasonable image size limits.
-- Use the existing secure file-storage mechanism.
-- Prevent unauthorized image/file uploads.
-- Validate external URLs.
-- Prevent stored XSS in testimonial text, descriptions, and other content.
-- Render text safely.
-- Avoid accepting arbitrary HTML unless the existing application has an approved sanitization mechanism.
-- Use parameterized database operations or the existing ORM.
-- Preserve existing role-based access control.
-
-### Data integrity
-
-- Prevent invalid or duplicate records where appropriate.
-- Ensure display ordering is deterministic.
-- Handle deleted or unavailable image assets gracefully.
-- Avoid breaking the homepage if one record contains invalid optional data.
-
----
-
-# 8. ADMIN DASHBOARD UI/UX
-
-All four management interfaces must use the existing admin dashboard design system.
-
-Add a logical navigation group:
-
-**Website Content**
-- Trust Seals
-- Testimonials
-- Partners
-- Payment Methods
-
-Each management page should provide:
-
-- Page title.
-- Add New button.
-- Search or filtering where useful.
-- Data table or card list.
-- Edit action.
-- Delete action with confirmation.
-- Enable/disable control.
-- Display-order management.
-- Loading state.
-- Empty state.
-- Success and error feedback.
-
-### Create/edit forms
-
-Use clear validation and appropriate input controls.
-
-For image uploads:
-- Show an image preview.
-- Validate file type and size.
-- Allow replacement of an existing image.
-- Show upload progress where supported.
-- Prevent saving an invalid image URL.
-- Reuse the existing storage implementation.
-
-For testimonials, include the consent confirmation control.
-
-For trust seals, include the seal type and verification URL.
-
-For partners, include partner name and optional external URL.
-
-For payment methods, require a name and icon.
-
-Ensure the admin can manage these features without manually editing database records.
-
----
-
-# 9. HOMEPAGE SECTION ORDER AND DESIGN CONSISTENCY
-
-Inspect the current homepage before deciding final placement.
-
-Recommended logical order:
-
-1. Existing hero section.
-2. Existing free predictions.
-3. Existing VIP subscription plans.
-4. Existing Winning History.
-5. Trust Seals / Security Indicators.
-6. Testimonials.
-7. Trusted By / Partners.
-8. Existing FAQ or supporting content.
-9. Footer payment methods strip.
-10. Existing footer links and legal information.
-
-This is a recommendation, not a requirement to duplicate existing sections.
-
-If similar sections already exist, upgrade and reuse them.
-
-Maintain Sport VIP Tips' existing brand identity:
-- Premium football/sports aesthetic.
-- Dark visual foundation where already used.
-- Existing brand accent colors.
-- Consistent typography.
-- Consistent card styling.
-- Responsive mobile-first layout.
-
-Do not introduce unrelated visual redesigns.
-
----
-
-# 10. PERFORMANCE AND ACCESSIBILITY
-
-Ensure the new sections do not degrade homepage performance.
-
-Requirements:
-
-- Optimize uploaded images.
-- Use appropriate responsive image sizes.
-- Lazy-load below-the-fold images.
-- Avoid unnecessarily large image assets.
-- Prevent layout shifts.
-- Cache public content appropriately.
-- Invalidate or refresh cache when admin content changes.
-- Avoid unnecessary API requests.
-- Reuse existing data-fetching mechanisms.
-
-Accessibility:
-- Provide meaningful image alt text.
-- Use accessible labels for icons.
-- Maintain adequate color contrast.
-- Ensure keyboard navigation works.
-- Provide visible focus indicators.
-- Respect reduced-motion preferences.
-- Ensure carousels have accessible controls.
-
-Do not lazy-load the primary hero assets if doing so would negatively affect the initial page experience.
-
----
-
-# 11. TESTING AND ACCEPTANCE CRITERIA
-
-Implement and execute tests covering all four features.
-
-## Trust Seals
-- [ ] Admin can create a trust seal.
-- [ ] Admin can edit it.
-- [ ] Admin can enable and disable it.
-- [ ] Admin can change display order.
-- [ ] Public homepage displays only approved active records.
-- [ ] Unsupported certifications cannot be presented as verified claims without admin verification.
-- [ ] HTTPS indicator reflects the actual connection state.
-
-## Testimonials
-- [ ] Admin can create testimonials.
-- [ ] Admin can upload photographs.
-- [ ] Admin can add social media handles and profile links.
-- [ ] Consent confirmation is required before publication.
-- [ ] Admin can edit, unpublish, and delete testimonials.
-- [ ] Full testimonial text displays correctly.
-- [ ] Public homepage excludes unpublished testimonials.
-- [ ] Carousel and mobile behavior work correctly.
-
-## Partners
-- [ ] Admin can create a partner.
-- [ ] Admin can upload a logo.
-- [ ] Admin can add an optional website link.
-- [ ] Admin can edit and delete partners.
-- [ ] Active partners display on the homepage.
-- [ ] Inactive partners do not appear publicly.
-- [ ] Invalid links are handled safely.
-- [ ] Logos render correctly on mobile and desktop.
-
-## Payment Methods
-- [ ] Admin can add a payment method.
-- [ ] Admin can upload or select an icon.
-- [ ] Admin can edit and delete payment methods.
-- [ ] Admin can enable and disable methods.
-- [ ] Admin can change display order.
-- [ ] Footer displays active payment method icons.
-- [ ] All seven initial payment brands are supported.
-- [ ] Mobile footer layout works correctly.
-- [ ] Display icons do not change actual checkout availability.
-- [ ] Existing Kora Pay and Paystack integrations remain functional.
-
-## Regression testing
-- [ ] Homepage loads correctly.
-- [ ] Footer links still work.
-- [ ] Registration and login still work.
-- [ ] Subscription plans still load correctly.
-- [ ] Country-aware pricing remains correct.
-- [ ] Kora Pay checkout remains functional.
-- [ ] Paystack checkout remains functional.
-- [ ] Admin authentication and authorization remain intact.
-- [ ] No unrelated functionality is broken.
-
-Do not mark a test as passed unless it has actually been executed.
-
----
-
-# 12. IMPLEMENTATION DELIVERABLES
+## 11. COMPLETION REPORT
 
 When finished, provide:
 
-1. Summary of the four implemented features.
-2. List of files created and modified.
-3. Database migrations and schema changes.
-4. New or modified API endpoints.
-5. Admin dashboard navigation and management pages.
-6. Homepage and footer changes.
-7. Image-storage implementation details.
-8. Tests executed and their actual results.
-9. Any manual configuration required.
-10. Any outstanding limitations.
+- Root cause of the localhost redirect.
+- Files modified.
+- Environment variables that must be configured.
+- Whether a new production build is required.
+- Paystack callback URL implementation details.
+- Payment result verification behavior.
+- Tests executed and their actual results.
+- Confirmation that Kora Pay was not broken.
+- Deployment instructions.
+- Git commit hash, if committed.
 
-Include screenshots of the homepage and admin management pages if the development environment supports them.
+### FINAL INSTRUCTION
 
----
+Fix the root cause, not just the visible redirect.
 
-# 13. FINAL EXECUTION INSTRUCTIONS
+The production Paystack payment flow must always return customers to the canonical production domain:
 
-Implement the features incrementally.
+**https://www.sportstips.space**
 
-Recommended implementation sequence:
-
-**Milestone 1:** Database models, migrations, backend CRUD, and authorization.
-
-**Milestone 2:** Admin management interfaces for all four content types.
-
-**Milestone 3:** Homepage trust seals, testimonials, and partner section.
-
-**Milestone 4:** Footer payment methods strip.
-
-**Milestone 5:** Responsive design, performance, accessibility, and regression tests.
-
-Use minimal diffs and preserve the existing architecture.
-
-Do not invent certifications, testimonials, partners, customer identities, or security claims.
-
-Do not hard-code admin-managed content.
-
-Do not change existing payment processing behavior.
-
-Do not deploy unverified changes.
-
-Commit verified changes to the correct working branch and report the commit hash.
-
-**The final result must allow an authorized administrator to manage every trust seal, testimonial, partner, and footer payment method directly from the admin dashboard, with the public website updating from the saved configuration.**
+Preserve the existing payment verification, webhook, and subscription activation architecture. Implement the smallest safe change that resolves the issue permanently.

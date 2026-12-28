@@ -33,9 +33,32 @@ export default function PaymentResultPage() {
       } catch (e: any) { setError(e.message); }
       if (tries < 60) timer = setTimeout(poll, 3000);
     }
-    poll();
+    async function verifyPaystackReturn() {
+      if (urlProvider === "PAYSTACK") {
+        try {
+          const response = await fetch("/api/payments/paystack/callback", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reference: refValue }),
+          });
+          const result = await response.json();
+          if (response.status === 404 || response.status === 403 || response.status >= 500) {
+            setError(result.error || "Unable to verify this payment reference.");
+            return;
+          }
+          if (!response.ok && response.status !== 202 && response.status !== 400) {
+            setError(result.error || "Unable to verify payment right now.");
+            return;
+          }
+        } catch (e: any) {
+          setError(e.message || "Unable to verify payment right now.");
+        }
+      }
+      poll();
+    }
+    verifyPaystackReturn();
     return () => clearTimeout(timer);
-  }, [ref]);
+  }, [ref, urlProvider]);
 
   if (!ref) return <div className="max-w-md mx-auto px-4 py-10 text-sm">Missing reference.</div>;
 

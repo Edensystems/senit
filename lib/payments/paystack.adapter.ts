@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { fromSubunits } from "./currency-subunits";
+import { createPaystackResultCallbackUrl } from "./app-url";
 import type {
   NormalizedPaymentStatus,
   PaystackChannel,
@@ -37,10 +38,6 @@ export function isPaystackMock(): boolean {
 
 function paystackBaseUrl(): string {
   return (process.env.PAYSTACK_BASE_URL || "https://api.paystack.co").replace(/\/$/, "");
-}
-
-function appBaseUrl(): string {
-  return (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
 }
 
 export function getPaystackEnvironment(): "test" | "live" | "mock" | "unconfigured" {
@@ -162,21 +159,21 @@ export class PaystackAdapter implements ProviderAdapter {
       };
     }
 
-    const callbackUrl = params.callbackUrl || `${appBaseUrl()}/api/payments/paystack/callback`;
+    const callbackUrl = createPaystackResultCallbackUrl(params.reference);
 
     if (this.isMock()) {
       return {
         ok: true,
         provider: "PAYSTACK",
         providerReference: `PSK-MOCK-${params.reference}`,
-        checkoutUrl: `${callbackUrl}?reference=${encodeURIComponent(params.reference)}&mock=1`,
+        checkoutUrl: callbackUrl,
         accessCode: `mock_access_${params.reference}`,
         raw: {
           mock: true,
           status: true,
           message: "Authorization URL created (mock)",
           data: {
-            authorization_url: `${callbackUrl}?reference=${encodeURIComponent(params.reference)}&mock=1`,
+            authorization_url: callbackUrl,
             access_code: `mock_access_${params.reference}`,
             reference: params.reference,
           },

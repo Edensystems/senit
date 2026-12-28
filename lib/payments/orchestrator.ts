@@ -9,6 +9,7 @@ import { toSubunits, validateMinimumAmount } from "./currency-subunits";
 import { koraAdapter } from "./kora.adapter";
 import { paystackAdapter } from "./paystack.adapter";
 import { getEligibleGatewaysForCountry } from "./country-config.service";
+import { getAppBaseUrl } from "./app-url";
 import type {
   PaymentProviderId,
   PricingSnapshot,
@@ -42,7 +43,6 @@ export interface OrchestratorInitInput {
   provider?: PaymentProviderId;
   paymentMethod?: string | null;
   phoneNumber?: string | null;
-  callbackUrl?: string;
 }
 
 export type OrchestratorInitOutcome =
@@ -106,6 +106,17 @@ export async function initializeOrchestratedPayment(input: OrchestratorInitInput
       status: 400,
       code: "GATEWAY_DISABLED",
       error: `${chosenProvider} is not enabled or supported for ${cfg.country} (${currency}).`,
+    };
+  }
+
+  try {
+    getAppBaseUrl();
+  } catch (error) {
+    return {
+      ok: false,
+      status: 500,
+      code: "APP_URL_MISCONFIGURED",
+      error: error instanceof Error ? error.message : "Application base URL is misconfigured",
     };
   }
 
@@ -240,7 +251,6 @@ export async function initializeOrchestratedPayment(input: OrchestratorInitInput
     narration: `ScoreDash ${plan.name}`,
     paymentMethod: chosenMethod,
     channels: effectiveChannels,
-    callbackUrl: input.callbackUrl,
     metadata: {
       userId: user.id,
       subscriptionPlanId: plan.id,

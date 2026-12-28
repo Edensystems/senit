@@ -148,6 +148,7 @@ const { mockPrisma, state } = vi.hoisted(() => {
 vi.mock("@/lib/prisma", () => ({ prisma: mockPrisma }));
 
 import { toSubunits, fromSubunits, validateMinimumAmount } from "@/lib/payments/currency-subunits";
+import { createPaystackResultCallbackUrl, getAppBaseUrl } from "@/lib/payments/app-url";
 import { PaystackAdapter, verifyPaystackWebhookSignature } from "@/lib/payments/paystack.adapter";
 import { initializeOrchestratedPayment, verifyAndFulfillPayment } from "@/lib/payments/orchestrator";
 import {
@@ -206,6 +207,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   process.env = { ...originalEnv };
   global.fetch = originalFetch;
 });
@@ -244,11 +246,52 @@ describe("Currency subunit precision rules", () => {
   });
 });
 
+describe("Payment callback URL configuration", () => {
+  it("uses the configured production origin and URL-encodes the reference", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.APP_BASE_URL = "https://www.sportstips.space/";
+    process.env.NEXT_PUBLIC_APP_URL = "https://localhost:8080/payment/result?ref=wrong";
+
+    expect(getAppBaseUrl()).toBe("https://www.sportstips.space");
+
+    const callback = new URL(createPaystackResultCallbackUrl("SD 1&2"));
+    expect(callback.origin).toBe("https://www.sportstips.space");
+    expect(callback.pathname).toBe("/payment/result");
+    expect(callback.searchParams.get("ref")).toBe("SD 1&2");
+    expect(callback.searchParams.get("provider")).toBe("PAYSTACK");
+    expect(callback.search).toContain("SD+1%262");
+  });
+
+  it.each([
+    ["missing", ""],
+    ["non-HTTPS", "http://payments.example.com"],
+    ["localhost", "https://localhost:8080"],
+    ["path and query", "https://payments.example.com/payment/result?ref=wrong"],
+    ["invalid", "not a URL"],
+  ])("rejects a %s production base URL", (_description, appBaseUrl) => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.APP_BASE_URL = appBaseUrl;
+    process.env.NEXT_PUBLIC_APP_URL = "https://localhost:8080/payment/result?ref=wrong";
+
+    expect(() => getAppBaseUrl()).toThrow(/APP_BASE_URL/);
+  });
+
+  it("continues using the configured localhost URL during development", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    process.env.APP_BASE_URL = "";
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3001/";
+
+    expect(getAppBaseUrl()).toBe("http://localhost:3001");
+  });
+});
+
 describe("Paystack adapter & backend verification", () => {
   it("initializes Paystack hosted checkout successfully with subunits and metadata", async () => {
     const adapter = new PaystackAdapter();
+    let sentCallbackUrl = "";
     global.fetch = vi.fn(async (_url, init: any) => {
       const sent = JSON.parse(init.body);
+      sentCallbackUrl = sent.callback_url;
       expect(sent.amount).toBe(70000);
       expect(sent.currency).toBe("KES");
       expect(sent.email).toBe(TEST_USER.email);
@@ -267,19 +310,41 @@ describe("Paystack adapter & backend verification", () => {
       );
     }) as any;
 
-    const res = await adapter.initialize({
+    const initParams: Parameters<typeof adapter.initialize>[0] & { callbackUrl: string } = {
       reference: "SD-20261218-TEST0001",
       amount: "700.00",
       amountInSubunits: 70000,
       currency: "KES",
       email: TEST_USER.email,
       channels: ["card", "mobile_money"],
+      callbackUrl: "https://untrusted.example/override",
       metadata: { userId: TEST_USER.id, subscriptionPlanId: GOLD_PLAN.id },
-    });
+    };
+    const res = await adapter.initialize(initParams);
 
     expect(res.ok).toBe(true);
     expect(res.checkoutUrl).toBe("https://checkout.paystack.com/abc123");
     expect(res.providerReference).toBe("SD-20261218-TEST0001");
+    expect(sentCallbackUrl).toBe(
+      "https://scoredash.example.com/payment/result?ref=SD-20261218-TEST0001&provider=PAYSTACK"
+    );
+  });
+
+  it("uses the generated callback URL directly in mock mode", async () => {
+    process.env.PAYSTACK_MOCK = "true";
+    const adapter = new PaystackAdapter();
+
+    const result = await adapter.initialize({
+      reference: "SD-20261218-MOCK0001",
+      amount: "700.00",
+      amountInSubunits: 70000,
+      currency: "KES",
+      email: TEST_USER.email,
+    });
+
+    expect(result.checkoutUrl).toBe(
+      "https://scoredash.example.com/payment/result?ref=SD-20261218-MOCK0001&provider=PAYSTACK"
+    );
   });
 
   it("handles invalid Paystack initialization response gracefully", async () => {
@@ -345,9 +410,11 @@ describe("Orchestrator, Webhooks & Subscription Activation", () => {
   it("initializes & verifies Paystack payment and activates subscription once", async () => {
     await enablePaystackInKenya();
 
-    global.fetch = vi.fn(async (url: any) => {
+    let initializationCallbackUrl = "";
+    global.fetch = vi.fn(async (url: any, init: any) => {
       const u = String(url);
       if (u.includes("/transaction/initialize")) {
+        initializationCallbackUrl = JSON.parse(init.body).callback_url;
         return new Response(
           JSON.stringify({
             status: true,
@@ -384,6 +451,12 @@ describe("Orchestrator, Webhooks & Subscription Activation", () => {
     });
     expect(init.ok).toBe(true);
     if (!init.ok) return;
+    const callbackUrl = new URL(initializationCallbackUrl);
+    expect(callbackUrl.origin).toBe("https://scoredash.example.com");
+    expect(callbackUrl.pathname).toBe("/payment/result");
+    expect(callbackUrl.searchParams.get("ref")).toBe(init.reference);
+    expect(state.payments.has(init.reference)).toBe(true);
+    expect(callbackUrl.searchParams.get("provider")).toBe("PAYSTACK");
 
     // Webhook arrives before callback
     const whRes = await paystackWebhookPost(

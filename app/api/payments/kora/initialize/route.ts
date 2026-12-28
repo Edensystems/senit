@@ -8,12 +8,26 @@ import { initializePaymentSchema } from "@/lib/validation";
 import { getLocalizedPlanPrice } from "@/lib/currency.service";
 import { resolveRegionalContext } from "@/lib/geo/geo.service";
 import { getRegionalConfig } from "@/lib/geo/country-config";
+import { getAppBaseUrl } from "@/lib/payments/app-url";
 
 // Spec endpoint: POST /api/payments/kora/initialize
 // Reuses same logic as /api/payments/initialize (DB is source of truth for price)
 export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ success: false, error: "Unauthorized — please login", code: "UNAUTHORIZED" }, { status: 401 });
+
+  try {
+    getAppBaseUrl();
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : "Application base URL is misconfigured",
+        code: "APP_URL_MISCONFIGURED",
+      },
+      { status: 500 }
+    );
+  }
 
   const ip = getClientIp(req);
   const rl = rateLimit(`pay_kora_init:${session.userId}:${ip}`, 5, 60_000);

@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyAndFulfillPayment } from "@/lib/payments/orchestrator";
+import { getAppBaseUrl } from "@/lib/payments/app-url";
 
 // Paystack redirects customers here after hosted checkout: ?reference=SD-...&trxref=SD-...
 // Never treats browser redirect or query params as proof of payment — always verifies via Paystack API.
 
-async function handleCallback(reference: string | null, origin: string, isBrowser: boolean) {
+async function handleCallback(reference: string | null, isBrowser: boolean) {
   if (!reference) {
     if (isBrowser) {
-      return NextResponse.redirect(new URL("/payment/result?error=missing_reference", origin));
+      return NextResponse.redirect(new URL("/payment/result?error=missing_reference", getAppBaseUrl()));
     }
     return NextResponse.json({ success: false, error: "Missing reference", code: "MISSING_REFERENCE" }, { status: 400 });
   }
@@ -19,7 +20,7 @@ async function handleCallback(reference: string | null, origin: string, isBrowse
     source: "callback",
   });
 
-  const resultUrl = new URL("/payment/result", origin);
+  const resultUrl = new URL("/payment/result", getAppBaseUrl());
   resultUrl.searchParams.set("ref", reference);
   resultUrl.searchParams.set("provider", "PAYSTACK");
 
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const reference = url.searchParams.get("reference") || url.searchParams.get("trxref") || url.searchParams.get("ref");
   const isBrowser = Boolean(req.headers.get("accept")?.includes("text/html"));
-  return handleCallback(reference, url.origin, isBrowser);
+  return handleCallback(reference, isBrowser);
 }
 
 export async function POST(req: NextRequest) {
@@ -69,5 +70,5 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const reference = body?.reference || body?.trxref || req.nextUrl.searchParams.get("reference");
-  return handleCallback(reference || null, req.nextUrl.origin, false);
+  return handleCallback(reference || null, false);
 }

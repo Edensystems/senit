@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getAppBaseUrl } from "./payments/app-url";
 
 export function isKoraMock() {
   return process.env.KORA_MOCK === "true" || process.env.KORA_SECRET_KEY === "mock";
@@ -8,7 +9,7 @@ function koraBaseUrl() {
   return (process.env.KORA_BASE_URL || "https://api.korapay.com").replace(/\/$/, "");
 }
 function appBaseUrl() {
-  return process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  return getAppBaseUrl();
 }
 
 export async function koraInitializeCharge(params: {

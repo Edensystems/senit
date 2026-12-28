@@ -65,12 +65,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Unsupported country", code: "UNSUPPORTED_COUNTRY" }, { status: 400 });
   }
 
-  const appUrl = (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/$/, "");
-  const callbackUrl =
-    parsed.data.provider === "PAYSTACK"
-      ? `${appUrl}/api/payments/paystack/callback`
-      : `${appUrl}/api/payments/kora/callback`;
-
   const outcome = await initializeOrchestratedPayment({
     user: { id: user.id, email: user.email, phoneNumber: user.phoneNumber },
     plan,
@@ -78,7 +72,6 @@ export async function POST(req: NextRequest) {
     provider: parsed.data.provider,
     paymentMethod: parsed.data.paymentMethod || null,
     phoneNumber: parsed.data.phoneNumber || user.phoneNumber || null,
-    callbackUrl,
   });
 
   if (!outcome.ok) {

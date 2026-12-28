@@ -55,7 +55,6 @@ export interface ProviderInitParams {
   narration?: string;
   paymentMethod?: string | null;
   channels?: string[];
-  callbackUrl?: string;
   metadata?: Record<string, unknown>;
 }
 

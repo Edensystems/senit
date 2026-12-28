@@ -3,6 +3,7 @@ import { koraVerifyCharge, isKoraMock } from "@/lib/kora";
 import { handleSuccessfulPayment } from "@/lib/payment-helpers";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
+import { getAppBaseUrl } from "@/lib/payments/app-url";
 
 // Kora may redirect the user here after checkout: ?reference=SD-... or ?payment_reference=...
 // This endpoint MUST verify with Kora before activating — never trust query param alone.
@@ -19,7 +20,7 @@ async function handleCallback(reference: string | null, rawQuery: any) {
 
   if (payment.status === "SUCCESSFUL") {
     // Already active — redirect to result as success
-    const url = new URL(`/payment/result`, rawQuery?.origin || "http://localhost:3000");
+    const url = new URL(`/payment/result`, getAppBaseUrl());
     url.searchParams.set("ref", reference);
     // If this is a browser GET, redirect; if API, return JSON
     if (rawQuery?.isBrowser) return NextResponse.redirect(url);
@@ -38,7 +39,7 @@ async function handleCallback(reference: string | null, rawQuery: any) {
   // If mock or verify ok, try to activate via handleSuccessfulPayment (which checks amount/currency)
   try {
     await handleSuccessfulPayment(reference, payment.providerReference, payment.currency, payment.amount.toString(), { callback: true, query: rawQuery });
-    const url = new URL(`/payment/result`, rawQuery?.origin || "http://localhost:3000");
+    const url = new URL(`/payment/result`, getAppBaseUrl());
     url.searchParams.set("ref", reference);
     if (rawQuery?.isBrowser) return NextResponse.redirect(url);
     return NextResponse.json({ success: true, status: "SUCCESSFUL", reference });

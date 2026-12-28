@@ -14,7 +14,7 @@
 - [ ] `DATABASE_URL` (Postgres public proxy)
 - [ ] `SESSION_SECRET` ≥32
 - [ ] `ADMIN_EMAIL` / `ADMIN_PASSWORD` (seed)
-- [ ] `APP_BASE_URL` + `NEXT_PUBLIC_APP_URL` = `https://<railway>.up.railway.app`
+- [ ] `APP_BASE_URL` + `NEXT_PUBLIC_APP_URL` = `https://www.sportstips.space` (set `APP_BASE_URL` on the server before deployment)
 - [ ] `KORA_SECRET_KEY` `sk_live_…` / `KORA_PUBLIC_KEY` / `KORA_WEBHOOK_SECRET`
 - [ ] `KORA_BASE_URL`=`https://api.korapay.com` / `KORA_MOCK=false` in prod
 - [ ] `CRON_SECRET` for `POST /api/cron/expire-subscriptions`
@@ -23,6 +23,10 @@
 - [ ] Dashboard → Webhook URL = `APP_BASE_URL/api/payments/kora/webhook`
 - [ ] Callback URL = `APP_BASE_URL/api/payments/kora/callback`
 - [ ] HTTPS verified, `notification_url` in `koraInitializeCharge` matches above
+
+## Paystack
+- [ ] Paystack callback URL is generated per payment as `APP_BASE_URL/payment/result?ref=<reference>&provider=PAYSTACK`
+- [ ] Complete a test-mode transaction and confirm the result page verifies it through the server-side Paystack API before showing success
 
 ## Deploy
 - [ ] `git push` → Railway auto build
