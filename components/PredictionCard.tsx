@@ -53,7 +53,7 @@ export default function PredictionCard({ m }: { m: MatchCardData }) {
             <div className="font-bold leading-tight truncate">{m.homeTeam}<span className="text-sd-muted font-normal"> vs </span> {m.awayTeam}</div>
           )}
           
-          <div className="text-xs text-sd-muted mt-1">{kickoffDisplay}</div>
+
         </div>
         <div className="shrink-0 text-right">          
           <div className="inline-flex items-center gap-1 bg-sd-gold text-sd-bg font-black px-2.5 py-1 rounded-full text-sm">{formatOdds(m.odds)}</div>
