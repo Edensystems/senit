@@ -20,7 +20,11 @@ export default function Navbar({ session, vip }: { session: { userId: string; ro
     <header className="sticky top-0 z-40 bg-sd-bg/95 backdrop-blur border-b border-sd-border">
       <div className="max-w-6xl mx-auto px-4 py-2 md:py-0 md:h-14 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Link href="/" className="order-1 flex items-center gap-2 font-black tracking-tight text-lg md:order-none">
-          <span className="w-8 h-8 rounded-lg bg-sd-green grid place-items-center text-sd-bg">⚽</span>
+          <img
+            src="/assets/site-logo.jpg"
+            alt="Sport VIP Tips"
+            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+          />
           {SITE_NAME}
           <span className="hidden sm:inline ml-2 text-xs font-semibold bg-sd-card border border-sd-border px-2 py-0.5 rounded-full text-sd-muted">VIP Tips</span>
         </Link>

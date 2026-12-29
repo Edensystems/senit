@@ -82,13 +82,17 @@ export default function HomeClient({
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6">
-      <section className="rounded-2xl bg-gradient-to-br from-emerald-600/20 to-sd-card border border-sd-border p-5 md:p-8 justify-center text-center">
-        <h1 className="max-w-3xl text-3xl md:text-4xl font-black leading-tight">
-          Get Smarter Football Predictions. Free Tips Every Day. More Insights with VIP.
-        </h1>
-        <p className="max-w-2xl text-sm md:text-base text-sd-muted mt-3">
-          Browse available free football predictions and match details, or explore configured VIP plans for access to paid predictions.
-        </p>        
+      <section
+        aria-label="Sport VIP Tips football predictions"
+        className="relative aspect-[25/7] overflow-hidden rounded-2xl border border-sd-border bg-cover bg-center"
+        style={{
+          backgroundImage: "url('/assets/hero-background.jpg')",
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
+          backgroundPosition: "center",
+        }}
+      >
+        <h1 className="sr-only">Get Smarter Football Predictions. Free Tips Every Day. More Insights with VIP.</h1>
       </section>
 
       <div className="mt-6">
