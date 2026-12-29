@@ -1,315 +1,622 @@
-# SYSTEM PROMPT: FIX PAYSTACK PRODUCTION CALLBACK AND REDIRECT URL — SPORT VIP TIPS
+# SYSTEM PROMPT: IMPLEMENT COUNTRY, CURRENCY AND TIMEZONE CONSISTENCY — SPORT VIP TIPS
 
-## 1. ROLE
+## 1. ROLE AND OBJECTIVE
 
-Act as a senior Next.js full-stack engineer specializing in payment integrations, production deployment, Paystack API integration, and secure payment processing.
+Act as a senior full-stack engineer, localization architect, backend engineer, and database specialist.
 
-Your task is to investigate and permanently fix a production redirect issue affecting successful Paystack transactions on the Sport VIP Tips platform.
+Your task is to audit and implement a centralized, reliable country and timezone resolution system across the existing Sport VIP Tips application.
 
-**Production website:**
-https://www.sportstips.space
+**Production website:** https://www.sportstips.space
 
-**Incorrect production configuration currently observed:**
+### Current observed problem
 
-`NEXT_PUBLIC_APP_URL=https://localhost:8080/payment/result?ref=SD-20261228-03D12D67&provider=PAYSTACK`
+The live website displays inconsistent localization information:
 
-The application is incorrectly redirecting successful production payments toward a localhost URL.
+- Country: United States.
+- Currency: USD.
+- Payment availability: Not available in the United States.
+- Footer timezone: Africa/Nairobi.
+- Match kickoff times: America/New_York.
 
-The expected behavior is to redirect users to:
+This creates confusion and can prevent legitimate customers from accessing the correct subscription prices and payment methods.
 
-`https://www.sportstips.space/payment/result?ref=TRANSACTION_REFERENCE&provider=PAYSTACK`
+### Primary objective
 
-Where `TRANSACTION_REFERENCE` is the actual reference generated for that payment.
+Ensure that country, currency, timezone, localized pricing, payment availability, match dates, kickoff times, and displayed dates are consistent throughout the entire application.
 
-## 2. FIRST: AUDIT THE EXISTING PAYMENT ARCHITECTURE
+Implement a centralized localization architecture that acts as the source of truth for country and timezone information.
 
-Before changing anything, inspect the existing implementation.
+Do not simply replace US with Kenya or hard-code Africa/Nairobi throughout the frontend.
+
+The solution must work for Kenya, Nigeria, and all other countries supported by the existing payment and pricing configuration.
+
+---
+
+# 2. FIRST: AUDIT THE EXISTING ARCHITECTURE
+
+Before modifying files, inspect the entire repository.
 
 Identify:
 
-- Next.js version and routing architecture (App Router or Pages Router).
-- Deployment platform and production environment configuration.
-- Where `NEXT_PUBLIC_APP_URL` is defined and consumed.
-- Paystack payment initialization endpoint.
-- Paystack authorization URL generation.
-- Paystack callback URL construction.
-- Payment result page and routing logic.
-- Paystack transaction verification endpoint.
-- Paystack webhook implementation.
-- Subscription activation logic.
-- Payment reference generation and database storage.
-- Existing Kora Pay integration.
+### Country detection
+- Existing IP geolocation implementation.
+- Geolocation API providers.
+- Country detection middleware.
+- Browser geolocation usage, if any.
+- Cloud hosting or reverse-proxy headers.
+- Country selection and persistence.
+- Default country configuration.
+- Existing country-specific payment configuration.
 
-Search the entire repository for:
+### Currency and pricing
+- Currency detection and conversion logic.
+- Admin-managed exchange rates.
+- Country-specific subscription prices.
+- Subscription plan API.
+- Frontend pricing components.
+- Backend payment amount calculations.
+- Transaction currency and settlement currency handling.
 
-- `NEXT_PUBLIC_APP_URL`
-- `localhost:8080`
-- `localhost`
-- `callback_url`
-- `callbackUrl`
-- `PAYSTACK`
-- `payment/result`
-- Paystack initialization and verification calls.
+### Timezone and dates
+Search for:
+- `Intl.DateTimeFormat`
+- `toLocaleDateString`
+- `toLocaleTimeString`
+- `toISOString`
+- `Date`
+- `UTC`
+- `Africa/Nairobi`
+- `America/New_York`
+- `timezone`
+- `timeZone`
+- `country`
+- `currency`
 
-Identify every location that could generate or override a payment redirect URL.
+Identify:
+- Database timezone conventions.
+- Match kickoff timestamp storage.
+- Admin match creation and editing forms.
+- Frontend match rendering.
+- Date-tab navigation.
+- Today's match query.
+- Previous five days query.
+- Winning History.
+- Footer timezone display.
+- Subscription start and expiry calculations.
 
-Do not assume the environment variable is the only cause.
+### Critical audit requirement
 
-## 3. CORRECT PRODUCTION URL CONFIGURATION
+Determine exactly why the current application displays:
 
-The production application must use:
+- United States / USD.
+- Africa/Nairobi.
+- America/New_York.
 
-`https://www.sportstips.space`
+Identify whether these values originate from:
+- IP geolocation.
+- Server environment.
+- Browser timezone.
+- Hard-coded fallback values.
+- Database records.
+- Cached configuration.
+- Third-party APIs.
 
-Update the production environment configuration:
+Do not implement a fix until the source of each inconsistency is understood.
 
-`NEXT_PUBLIC_APP_URL=https://www.sportstips.space`
+Produce a concise audit report before proceeding.
 
-If the backend already has a server-only application URL variable, use or introduce a clearly defined variable such as:
+---
 
-`APP_BASE_URL=https://www.sportstips.space`
+# 3. IMPLEMENT A CENTRALIZED LOCALIZATION SERVICE
 
-### Environment requirements
+Create or extend a centralized localization service following the existing architecture.
 
-- Production must never use localhost as its public application URL.
-- Local development must continue supporting its existing localhost URL.
-- Staging must use its own configured domain.
-- Remove hard-coded production and localhost URLs from application logic.
-- Do not rely on frontend environment variables as the authoritative source for payment callback generation.
-- Normalize the base URL by removing trailing slashes.
-- Validate that production URLs use HTTPS.
-- Fail safely if the production application URL is missing or invalid.
+Suggested responsibility:
 
-**Important:** `NEXT_PUBLIC_APP_URL` is a build-time exposed Next.js environment variable. Inspect whether the application embeds its value during the production build. Ensure the deployed build and runtime environment are consistent.
+`CountryLocalizationService`
 
-Use a server-only configuration for payment callback generation wherever possible.
+It should resolve and provide:
 
-## 4. FIX PAYSTACK PAYMENT INITIALIZATION
+- Country code.
+- Country name.
+- Currency code.
+- Currency symbol or display representation.
+- IANA timezone.
+- Locale.
+- Country-specific pricing configuration.
+- Supported payment providers.
+- Supported payment channels.
 
-Inspect the existing Paystack initialization implementation.
+Example resolved configuration for Kenya:
 
-When the backend initializes a Paystack transaction, it must construct the callback URL using the validated server-side application base URL.
-
-Expected callback format:
-
-`https://www.sportstips.space/payment/result?ref=SD-TRANSACTION-REFERENCE&provider=PAYSTACK`
-
-The transaction reference must be URL-encoded safely.
-
-Example implementation concept:
-
-```typescript
-const appBaseUrl = process.env.APP_BASE_URL;
-
-if (!appBaseUrl) {
-  throw new Error("APP_BASE_URL is not configured");
+```json
+{
+  "countryCode": "KE",
+  "countryName": "Kenya",
+  "currency": "KES",
+  "timezone": "Africa/Nairobi",
+  "locale": "en-KE"
 }
-
-const normalizedBaseUrl = appBaseUrl.replace(/\/+$/, "");
-
-const callbackUrl = new URL("/payment/result", normalizedBaseUrl);
-
-callbackUrl.searchParams.set("ref", paymentReference);
-callbackUrl.searchParams.set("provider", "PAYSTACK");
 ```
 
-Adapt this example to the existing codebase and conventions.
+Example resolved configuration for Nigeria:
 
-Pass the generated callback URL to Paystack through its existing transaction initialization API.
+```json
+{
+  "countryCode": "NG",
+  "countryName": "Nigeria",
+  "currency": "NGN",
+  "timezone": "Africa/Lagos",
+  "locale": "en-NG"
+}
+```
 
-Do not append the payment reference twice or introduce malformed query strings.
+These are examples of localization settings, not hard-coded user assignments.
 
-### Critical validation
+The service must use the existing country configuration or an authoritative maintained country metadata source.
 
-Before sending the initialization request, verify:
+### Architecture requirements
 
-- The callback URL is valid.
-- The callback hostname matches the configured production domain.
-- HTTPS is used in production.
-- The reference is the same reference saved in the database.
-- The provider is PAYSTACK.
+- Avoid duplicate country detection implementations.
+- Avoid independently resolving timezone in unrelated components.
+- Use one authoritative resolved localization object per user/session context.
+- Keep country, currency, and timezone logically separate, even though they are associated.
+- Allow the user to change their preferred country where appropriate.
+- Preserve existing admin-managed country and exchange-rate configuration.
 
-Do not allow an untrusted browser-supplied URL to override the server-generated callback URL.
+---
 
-## 5. FIX THE PAYMENT RESULT PAGE
+# 4. COUNTRY DETECTION AND RESOLUTION
 
-Ensure the existing route works correctly:
+Implement a predictable country-resolution hierarchy.
 
-`/payment/result`
+### Recommended resolution priority
 
-The page must support:
+1. Explicit country selection saved in the user's account, if available.
+2. Explicit country selection saved in the current session.
+3. Trusted server-side IP geolocation result.
+4. Existing configured default country as a last resort.
 
-- `ref`
-- `provider`
+Browser locale or timezone may be used as a supporting signal, but must not independently determine the customer's billing country.
 
-Example:
+Do not use browser geolocation permission to obtain precise GPS coordinates just to identify a country.
 
-`https://www.sportstips.space/payment/result?ref=SD-20261228-03D12D67&provider=PAYSTACK`
+### IP geolocation requirements
 
-The page must:
+- Use the existing trusted geolocation provider if available.
+- Inspect hosting and reverse-proxy behavior.
+- Only trust country headers supplied by a trusted infrastructure provider.
+- Never blindly trust arbitrary client-supplied country headers.
+- Correctly handle forwarded IP headers according to the deployment platform.
+- Handle VPNs, proxies, missing IP addresses, and failed geolocation requests.
+- Do not repeatedly call geolocation services on every component render.
 
-1. Read the transaction reference.
-2. Identify the payment provider.
-3. Retrieve the existing payment record.
-4. Initiate or retrieve server-side transaction verification.
-5. Display an appropriate processing state.
-6. Display success only after the backend confirms successful payment.
-7. Display pending or failed states accurately.
-8. Show an appropriate retry or support message where necessary.
+### Country detection on initial page load
 
-Do not activate a subscription simply because the user arrived at the success page.
+When a visitor opens the website:
 
-### Payment verification
+1. Resolve the best available country.
+2. Load the corresponding localization configuration.
+3. Determine the currency.
+4. Determine the timezone.
+5. Retrieve the appropriate country-specific subscription prices.
+6. Retrieve available payment configuration.
+7. Render the page using the resolved configuration.
 
-Paystack transaction verification must happen on the backend using the secret API key.
+Avoid showing an incorrect default price or payment-unavailable message while localization is still loading.
 
-Never expose the Paystack secret key to the browser.
+Use an appropriate loading state or safe initial rendering strategy.
 
-Ensure the reference returned from Paystack matches the original transaction reference stored in the database.
+### Country selector
 
-Only verified successful transactions may activate subscriptions.
+If the application already has a country selector, improve and reuse it.
 
-Preserve existing:
-- Payment status transitions.
-- Database transaction handling.
-- Webhook processing.
-- Idempotency protection.
-- Subscription activation.
-- Subscription expiry calculations.
+If it does not, add a clear country-selection control in an appropriate location.
 
-## 6. HANDLE PRODUCTION AND DEVELOPMENT ENVIRONMENTS SAFELY
+Requirements:
+- Show country name and optional flag.
+- Allow manual country selection.
+- Persist the selected country using the existing account/session persistence approach.
+- Recalculate localized pricing.
+- Refresh available payment options.
+- Update currency formatting.
+- Update the selected country consistently across navigation.
 
-Implement environment-aware URL resolution.
+Do not silently override an explicit user selection with subsequent IP detection.
 
-Expected behavior:
+Where the user's selected country differs from the detected country, preserve the explicit selection and provide a way to change it.
 
-| Environment | Application base URL |
-|---|---|
-| Production | https://www.sportstips.space |
-| Local development | Existing configured localhost URL |
-| Staging | Configured staging domain |
+---
 
-Do not hard-code `localhost` into production fallbacks.
+# 5. TIMEZONE ARCHITECTURE
 
-If a production URL is invalid, fail with a clear server-side configuration error rather than silently redirecting to localhost.
+This is a critical part of the implementation.
 
-If the hosting platform provides a deployment hostname, do not automatically trust it as the public domain without checking the configured canonical domain.
+Do not treat server timezone, visitor timezone, match timezone, and business timezone as interchangeable.
 
-## 7. CHECK KORA PAY FOR REGRESSIONS
+Define clear timezone responsibilities.
 
-This fix is primarily for Paystack.
+### A. Match storage
 
-However, inspect the shared payment URL configuration to determine whether Kora Pay uses the same application URL.
+Use UTC as the canonical storage format for match kickoff timestamps.
 
-If it does:
+Prefer PostgreSQL `TIMESTAMPTZ` where applicable.
 
-- Ensure its production callback and return URLs also use the correct production domain.
-- Preserve its existing provider-specific callback structure.
-- Do not change Kora Pay request parameters unnecessarily.
-- Do not break existing country-specific payment routing.
+If the current database uses another timestamp format, inspect existing records and migration requirements before changing it.
 
-Do not merge provider-specific callback logic into one generic implementation if the providers require different callback formats.
+Do not blindly reinterpret existing timestamps.
 
-## 8. SECURITY REQUIREMENTS
+Preserve the actual intended kickoff time during migration.
 
-- Do not trust arbitrary callback URLs supplied by the client.
-- Prevent open redirect vulnerabilities.
-- Validate provider and transaction references.
-- Do not expose payment secret keys.
-- Do not mark payments successful based on query parameters.
-- Preserve Paystack webhook signature validation.
-- Prevent duplicate subscription activation.
-- Do not weaken existing authentication or authorization.
-- Do not log secret keys or sensitive payment information.
+### B. Match display timezone
 
-## 9. TESTING REQUIREMENTS
+Match kickoff times must be displayed consistently according to the application's established match-display policy.
 
-Add or update tests for the following cases.
+Recommended policy:
 
-### Production configuration
+- Store match kickoff as UTC.
+- Display kickoff in the visitor's selected timezone by default.
+- Provide a clearly labeled timezone setting if users need to select another display timezone.
+- Display the selected timezone abbreviation or label where useful.
 
-- [ ] Production base URL resolves to `https://www.sportstips.space`.
-- [ ] No production callback contains localhost.
-- [ ] Callback URL uses HTTPS.
-- [ ] Reference is correctly encoded.
-- [ ] Provider parameter is PAYSTACK.
-- [ ] Missing APP_BASE_URL produces a clear configuration error.
-- [ ] Invalid production URL is rejected.
+If the application already uses an explicit business timezone for match scheduling, preserve it as the scheduling reference and clearly distinguish it from the visitor's display timezone.
 
-### Payment initialization
+### C. Admin match creation
 
-- [ ] Paystack initialization receives the correct production callback URL.
-- [ ] Reference matches the database payment record.
-- [ ] Client cannot override the callback URL.
-- [ ] Local development still works.
+The admin dashboard must not silently interpret entered match times using the server's timezone.
 
-### Payment result
+When an administrator creates or edits a match:
 
-- [ ] Successful verified payment displays success.
-- [ ] Pending payment displays processing/pending.
-- [ ] Failed payment displays failure.
-- [ ] Invalid reference is rejected.
-- [ ] Unverified payment cannot activate a subscription.
-- [ ] Duplicate verification does not activate duplicate subscriptions.
+1. Display the timezone used by the match-entry form.
+2. Parse the entered date and time in that explicit timezone.
+3. Convert it to UTC before storing.
+4. Preserve the original scheduling timezone where useful for auditing.
+5. Display the stored match correctly when reopening the record for editing.
 
-### Regression tests
+The administrator must not accidentally shift kickoff times when saving or editing matches.
+
+### D. Today's matches
+
+The definition of "Today" must be explicit.
+
+Use the application's established match-day timezone policy consistently for:
+
+- Today's predictions.
+- Previous five days.
+- Date navigation.
+- Match grouping.
+- Upcoming matches.
+- Winning History.
+
+Do not use the server's local date as the definition of today.
+
+For database queries, calculate the appropriate UTC boundaries for the selected calendar day in the relevant timezone.
+
+For example, a Kenyan visitor's local day may have different UTC boundaries from a Nigerian visitor's local day.
+
+Use timezone-aware boundaries rather than subtracting fixed 24-hour durations.
+
+### E. Footer timezone
+
+The footer must display the actual timezone used by the application.
+
+Do not hard-code `Africa/Nairobi` unless it is the explicitly configured business timezone.
+
+If the footer is intended to display the visitor's local timezone, label it clearly.
+
+If it is intended to display the platform's operating timezone, display the configured business timezone instead.
+
+Never display a Nairobi timezone label while formatting match times in New York without a clear explanation.
+
+---
+
+# 6. CURRENCY AND SUBSCRIPTION PRICING CONSISTENCY
+
+Preserve the existing country-aware pricing system.
+
+The localization service must provide the appropriate currency context to the subscription components.
+
+### Requirements
+
+- Retrieve subscription plans from the existing database.
+- Retrieve prices using the existing admin-managed country pricing configuration.
+- Use existing exchange-rate configuration where applicable.
+- Display the appropriate currency symbol and code.
+- Avoid inconsistent currency displays across homepage, registration, checkout, and dashboard.
+- Do not hard-code country-specific prices into React components.
+- Do not independently convert prices in multiple frontend components.
+
+### Important payment architecture rule
+
+Keep the following concepts separate:
+
+1. Display currency.
+2. Customer charge currency.
+3. Provider-supported transaction currency.
+4. Merchant settlement currency.
+
+Do not perform double conversion.
+
+The backend must remain authoritative for the final payment amount and currency.
+
+When a user selects a subscription plan, create or retrieve the authoritative server-side pricing snapshot for that checkout.
+
+Changing the country must not silently modify an already initialized payment transaction.
+
+Preserve existing Kora Pay and Paystack payment initialization and verification.
+
+---
+
+# 7. PAYMENT AVAILABILITY BY COUNTRY
+
+Use the existing payment-provider configuration.
+
+When localization resolves a country, retrieve the providers and payment channels enabled for that country.
+
+### Requirements
+
+- Display only supported payment options.
+- Preserve admin ability to control available providers and channels.
+- Support Kora Pay.
+- Support Paystack.
+- Do not assume every channel is supported in every country.
+- Show a clear message when no payment method is available.
+- Avoid showing a false "payments unavailable" message caused by incorrect country detection.
+- Refresh payment options when the user changes their country.
+
+### Important
+
+Do not modify provider routing, webhook verification, transaction references, or subscription activation unnecessarily.
+
+A country/timezone implementation must not compromise existing payment integrity.
+
+---
+
+# 8. APPLY LOCALIZATION CONSISTENTLY ACROSS THE ENTIRE APPLICATION
+
+Audit and update all relevant pages and components.
+
+### Public website
+- Homepage.
+- Hero and subscription pricing.
+- Today's predictions.
+- Previous five days.
+- Match kickoff times.
+- Winning History.
+- Testimonials where dates are displayed.
+- Footer.
+
+### Authentication
+- Registration.
+- Login.
+- Account creation.
+- User profile.
+
+### Subscription and payment
+- Subscription plan selection.
+- Checkout.
+- Payment result.
+- Payment confirmation.
+- Subscription status.
+- Subscription expiry.
+
+### User dashboard
+- Current subscription.
+- Payment history.
+- Match dates.
+- Kickoff times.
+- Account settings.
+
+### Admin dashboard
+- Country configuration.
+- Exchange rates.
+- Subscription plan pricing.
+- Match creation.
+- Match editing.
+- Match date filtering.
+- Winning History management.
+- Payment configuration.
+
+Do not leave isolated components using hard-coded country or timezone values.
+
+---
+
+# 9. PERSISTENCE AND CACHING
+
+Use the existing persistence mechanisms.
+
+Requirements:
+
+- Persist a user's explicit country preference where appropriate.
+- Persist a user's display timezone preference if the application supports one.
+- Do not persist temporary geolocation failures as permanent country assignments.
+- Avoid stale country configuration.
+- Invalidate relevant caches when admin changes country settings, exchange rates, or payment availability.
+- Ensure localization changes propagate across the application without requiring the user to log out.
+- Do not cache personalized localization responses in a way that leaks one user's settings to another user.
+
+Public country metadata may be cached appropriately.
+
+User-specific localization must remain correctly scoped.
+
+---
+
+# 10. ERROR HANDLING AND FALLBACKS
+
+Implement predictable fallback behavior.
+
+### Country detection failure
+
+If IP geolocation fails:
+- Use an explicit saved country preference if one exists.
+- Otherwise use the configured application default.
+- Do not automatically assume the United States.
+- Do not display an unavailable-payment message until the country configuration has been resolved.
+- Provide a manual country selector.
+
+### Timezone detection failure
+
+If browser timezone detection fails:
+- Use the saved user timezone preference if present.
+- Otherwise use the configured application or match-display timezone.
+
+Validate all timezone identifiers using the supported IANA timezone database.
+
+### Currency configuration failure
+
+If a country's currency or price configuration is missing:
+- Do not invent an exchange rate.
+- Do not display misleading prices.
+- Return a clear configuration error.
+- Provide a safe fallback only when explicitly defined by existing business rules.
+
+---
+
+# 11. TESTING REQUIREMENTS
+
+Add automated tests and execute them.
+
+## Country resolution
+
+- [ ] Kenyan IP resolves to KE where geolocation supports it.
+- [ ] Nigerian IP resolves to NG where geolocation supports it.
+- [ ] Explicit saved country overrides IP detection.
+- [ ] Manual country selection persists.
+- [ ] Failed geolocation does not silently assign the United States.
+- [ ] Untrusted client headers cannot override server-side country resolution.
+- [ ] Country changes update localized pricing and payment availability.
+
+## Currency and pricing
+
+- [ ] Kenya displays configured KES pricing.
+- [ ] Nigeria displays configured NGN pricing.
+- [ ] Admin exchange-rate changes propagate correctly.
+- [ ] Homepage and checkout display consistent prices.
+- [ ] Backend payment amounts remain authoritative.
+- [ ] No double currency conversion occurs.
+
+## Timezone
+
+- [ ] UTC timestamps display correctly in Africa/Nairobi.
+- [ ] UTC timestamps display correctly in Africa/Lagos.
+- [ ] UTC timestamps display correctly in America/New_York.
+- [ ] Admin-created matches preserve the intended kickoff time.
+- [ ] Editing an existing match does not shift its kickoff time.
+- [ ] Today's predictions use the correct timezone boundaries.
+- [ ] Previous five days use consistent date boundaries.
+- [ ] Winning History displays the correct date.
+- [ ] Footer timezone is accurate and clearly labeled.
+
+## Payment regression
 
 - [ ] Kora Pay remains functional.
-- [ ] Existing payment webhooks still work.
-- [ ] Existing subscription activation works.
-- [ ] Existing country-specific checkout works.
-- [ ] Existing registration and login functionality remain unaffected.
+- [ ] Paystack remains functional.
+- [ ] Country-specific payment options remain correct.
+- [ ] Payment verification remains unchanged.
+- [ ] Existing subscriptions are not affected.
+- [ ] Payment snapshots preserve the original currency and amount.
 
-Do not mark tests as passed unless actually executed.
+## Regression
 
-## 10. PRODUCTION DEPLOYMENT INSTRUCTIONS
+- [ ] Homepage works.
+- [ ] Registration and login work.
+- [ ] Subscription plans work.
+- [ ] Checkout works.
+- [ ] User dashboard works.
+- [ ] Admin dashboard works.
+- [ ] Match navigation works.
+- [ ] Winning History works.
 
-After implementation:
+Do not mark any test as passed unless it has actually been executed.
 
-1. Identify where production environment variables are configured.
-2. Update the production variable:
+---
 
-   `NEXT_PUBLIC_APP_URL=https://www.sportstips.space`
+# 12. IMPLEMENTATION MILESTONES
 
-3. Configure the server-only variable if introduced:
+Implement incrementally.
 
-   `APP_BASE_URL=https://www.sportstips.space`
+### Milestone 1 — Audit and localization design
+- Identify all sources of inconsistent country/timezone values.
+- Document the existing country and pricing architecture.
+- Define the centralized localization contract.
 
-4. Remove any conflicting production configuration pointing to localhost.
-5. Trigger a fresh production build and deployment if the variable is embedded at build time.
-6. Verify the deployed application is using the correct canonical domain.
-7. Perform a Paystack test transaction using the provider's supported test environment or a controlled production verification procedure.
-8. Confirm the callback redirects to:
+### Milestone 2 — Centralized country resolution
+- Implement or improve country detection.
+- Implement explicit country preference.
+- Implement safe fallbacks.
+- Remove conflicting country defaults.
 
-   `https://www.sportstips.space/payment/result?ref=...&provider=PAYSTACK`
+### Milestone 3 — Centralized timezone handling
+- Standardize UTC storage.
+- Correct match creation and editing.
+- Correct date grouping and date queries.
+- Correct frontend timezone formatting.
+- Correct footer timezone display.
 
-9. Verify the payment on the backend and confirm the subscription is activated exactly once.
+### Milestone 4 — Currency and payment consistency
+- Connect localization to existing pricing.
+- Ensure checkout uses the authoritative backend configuration.
+- Ensure payment availability reflects the selected country.
 
-Do not expose secret keys or test credentials in logs or source control.
+### Milestone 5 — Application-wide integration
+- Update public pages.
+- Update authentication and checkout.
+- Update user dashboard.
+- Update admin dashboard.
 
-Do not make a real charge simply to test a redirect unless explicitly authorized.
+### Milestone 6 — Verification
+- Run automated tests.
+- Run manual country and timezone scenarios.
+- Verify no payment regressions.
+- Document remaining configuration requirements.
 
-## 11. COMPLETION REPORT
+---
 
-When finished, provide:
+# 13. NON-NEGOTIABLE ENGINEERING CONSTRAINTS
 
-- Root cause of the localhost redirect.
-- Files modified.
-- Environment variables that must be configured.
-- Whether a new production build is required.
-- Paystack callback URL implementation details.
-- Payment result verification behavior.
-- Tests executed and their actual results.
-- Confirmation that Kora Pay was not broken.
-- Deployment instructions.
-- Git commit hash, if committed.
+1. Audit before modifying.
+2. Use minimal, targeted changes.
+3. Preserve existing architecture.
+4. Reuse existing country detection and exchange-rate services where appropriate.
+5. Do not hard-code Kenya, Nigeria, or the United States as the universal default.
+6. Do not hard-code `Africa/Nairobi` throughout the frontend.
+7. Do not use the server's timezone to determine a visitor's local date.
+8. Do not reinterpret existing database timestamps without a migration plan.
+9. Do not trust client-submitted prices or payment amounts.
+10. Do not weaken authentication or payment security.
+11. Do not break Kora Pay or Paystack.
+12. Do not create duplicate localization systems.
+13. Do not expose sensitive geolocation information.
+14. Do not commit secrets.
+15. Do not perform unrelated refactoring.
+16. Do not deploy unverified changes.
 
-### FINAL INSTRUCTION
+---
 
-Fix the root cause, not just the visible redirect.
+# 14. FINAL DELIVERABLES
 
-The production Paystack payment flow must always return customers to the canonical production domain:
+Provide:
 
-**https://www.sportstips.space**
+1. Root-cause analysis of the country inconsistency.
+2. Root-cause analysis of the timezone inconsistency.
+3. Localization architecture implemented.
+4. Files created and modified.
+5. Database migrations, if any.
+6. Country resolution and fallback behavior.
+7. Timezone storage and display policy.
+8. Currency and pricing integration details.
+9. Payment availability integration details.
+10. Automated tests executed and actual results.
+11. Manual verification instructions.
+12. Deployment environment variables or configuration required.
+13. Git commit hash and deployment status.
 
-Preserve the existing payment verification, webhook, and subscription activation architecture. Implement the smallest safe change that resolves the issue permanently.
+### FINAL EXECUTION INSTRUCTION
+
+The goal is to establish one consistent localization architecture across Sport VIP Tips.
+
+A visitor's country must resolve correctly, subscription prices must match the configured country, payment options must reflect actual provider availability, and match dates and kickoff times must be formatted using an explicitly defined timezone policy.
+
+The system must never simultaneously present contradictory country, currency, and timezone information.
+
+Begin with the audit, implement in small verified stages, and preserve all existing subscription and payment functionality.

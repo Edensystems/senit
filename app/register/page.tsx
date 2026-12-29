@@ -71,15 +71,10 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-10">
-      <h1 className="text-2xl font-black">Create account</h1>
+    <div className="max-w-md mx-auto px-4 py-10 ">
+      <h1 className="text-2xl font-black self-center">Create account</h1>
       <p className="text-sm text-sd-muted mt-1">
-        Join {SITE_NAME} for VIP predictions.{" "}
-        {isInitialized && (
-          <span className="text-white/60">
-            Region: {selectedConfig.country} ({selectedConfig.dialingCode} · {selectedConfig.currency})
-          </span>
-        )}
+        Join {SITE_NAME} for VIP predictions.
       </p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 bg-sd-card border border-sd-border rounded-2xl p-6">
         {error && <div className="bg-red-500/15 text-red-400 text-sm p-3 rounded-xl border border-red-500/20">{error}</div>}
@@ -106,9 +101,7 @@ export default function RegisterPage() {
               </option>
             ))}
           </select>
-          <p className="text-xs text-sd-muted mt-1">
-            Currency: {selectedConfig.currency} · Timezone: {selectedConfig.timezone}
-          </p>
+          
         </div>
         <div>
           <label className="text-sm font-semibold">Phone ({selectedConfig.dialingCode})</label>

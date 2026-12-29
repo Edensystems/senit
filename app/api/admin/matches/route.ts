@@ -24,6 +24,9 @@ export async function POST(req: NextRequest) {
   const parsed = matchSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 });
   const d = parsed.data;
+  if ((d.resultStatus === "WON" || d.resultStatus === "LOST") && (d.homeTeamScore == null || d.awayTeamScore == null)) {
+    return NextResponse.json({ error: "Both final scores are required for WON or LOST results" }, { status: 400 });
+  }
   const m = await prisma.match.create({
     data: {
       homeTeam: d.homeTeam,

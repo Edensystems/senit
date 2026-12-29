@@ -248,7 +248,7 @@ export default function WinningHistory({ items }: { items: WinningMatch[] }) {
                 <div className="mt-3 flex items-center justify-between text-xs">
                   <span className="bg-emerald-500 text-white px-2 py-1 rounded-full font-bold">WON</span>
                   <span className="font-mono font-bold">
-                    {m.homeTeamScore ?? m.actualResult ?? "—"} {m.awayTeamScore != null ? `— ${m.awayTeamScore}` : ""}
+                    {m.homeTeamScore} — {m.awayTeamScore}
                   </span>
                 </div>
               </div>

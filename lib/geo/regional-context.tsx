@@ -65,7 +65,6 @@ export function RegionalProvider({
       if (j.regional) {
         setRegional(j.regional);
         setSource(j.source || null);
-        document.cookie = `sd_country=${j.regional.countryCode}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
       }
     } catch {}
     setInitialized(true);
@@ -74,8 +73,6 @@ export function RegionalProvider({
   useEffect(() => {
     if (!initialRegional && !initialCountry) {
       refreshRegion();
-    } else if (typeof document !== "undefined" && !document.cookie.match(/sd_country=([^;]+)/)) {
-      document.cookie = `sd_country=${regional.countryCode}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     }
   }, [initialRegional, initialCountry, regional.countryCode, refreshRegion]);
 
@@ -85,6 +82,7 @@ export function RegionalProvider({
     setRegional(cfg);
     setSource("preference");
     document.cookie = `sd_country=${cfg.countryCode}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+    document.cookie = `sd_country_source=manual; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
     // persist to profile if logged in
     fetch("/api/user/region", {
       method: "POST",

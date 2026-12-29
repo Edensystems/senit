@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-type Match = { id: string; homeTeam: string; awayTeam: string; leagueName?: string | null; matchDate: string; kickoffTime?: string | null; prediction: string; odds: string; matchType: "FREE"|"PAID"; resultStatus: string; isPublished: boolean; homeTeamScore?: number | null; awayTeamScore?: number | null };
+type Match = { id: string; homeTeam: string; awayTeam: string; leagueName?: string | null; matchDate: string; kickoffTime?: string | null; prediction: string; odds: string; matchType: "FREE"|"PAID"; resultStatus: string; isPublished: boolean; homeTeamScore?: number | null; awayTeamScore?: number | null; actualResult?: string | null };
 
 const empty = { homeTeam: "", awayTeam: "", leagueName: "", matchDate: new Date().toISOString().slice(0,10), kickoffTime: "15:00", prediction: "GG", odds: "1.85", matchType: "FREE" as const, resultStatus: "PENDING" as const, isPublished: true };
 
@@ -22,7 +22,15 @@ export default function AdminMatches() {
     e.preventDefault();
     const method = editing ? "PATCH" : "POST";
     const url = editing ? `/api/admin/matches/${editing}` : "/api/admin/matches";
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...form, homeTeamScore: form.homeTeamScore ? Number(form.homeTeamScore) : null, awayTeamScore: form.awayTeamScore ? Number(form.awayTeamScore) : null }) });
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...form,
+        homeTeamScore: form.homeTeamScore === "" ? null : Number(form.homeTeamScore),
+        awayTeamScore: form.awayTeamScore === "" ? null : Number(form.awayTeamScore),
+      }),
+    });
     const j = await res.json();
     if (!res.ok) { setMsg(j.error || "Failed"); return; }
     setMsg(editing ? "Updated" : "Created");
@@ -37,7 +45,7 @@ export default function AdminMatches() {
 
   function edit(m: Match) {
     setEditing(m.id);
-    setForm({ homeTeam: m.homeTeam, awayTeam: m.awayTeam, leagueName: m.leagueName || "", matchDate: new Date(m.matchDate).toISOString().slice(0,10), kickoffTime: m.kickoffTime || "", prediction: m.prediction, odds: m.odds, matchType: m.matchType, resultStatus: m.resultStatus as any, isPublished: m.isPublished, homeTeamScore: m.homeTeamScore ?? "", awayTeamScore: m.awayTeamScore ?? "" });
+    setForm({ homeTeam: m.homeTeam, awayTeam: m.awayTeam, leagueName: m.leagueName || "", matchDate: new Date(m.matchDate).toISOString().slice(0,10), kickoffTime: m.kickoffTime || "", prediction: m.prediction, odds: m.odds, matchType: m.matchType, resultStatus: m.resultStatus as any, isPublished: m.isPublished, homeTeamScore: m.homeTeamScore ?? "", awayTeamScore: m.awayTeamScore ?? "", actualResult: m.actualResult ?? "" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -61,9 +69,10 @@ export default function AdminMatches() {
         </select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isPublished} onChange={(e) => setForm((s:any)=>({...s, isPublished:e.target.checked}))}/> Published</label>
         <div className="flex gap-2">
-          <input placeholder="Home score" value={form.homeTeamScore} onChange={(e) => setForm((s:any)=>({...s, homeTeamScore:e.target.value}))} className="rounded-xl bg-sd-bg border border-sd-border px-3 py-2 text-sm w-1/2" />
-          <input placeholder="Away score" value={form.awayTeamScore} onChange={(e) => setForm((s:any)=>({...s, awayTeamScore:e.target.value}))} className="rounded-xl bg-sd-bg border border-sd-border px-3 py-2 text-sm w-1/2" />
+          <input type="number" min="0" step="1" placeholder="Home score" value={form.homeTeamScore} onChange={(e) => setForm((s:any)=>({...s, homeTeamScore:e.target.value}))} className="rounded-xl bg-sd-bg border border-sd-border px-3 py-2 text-sm w-1/2" />
+          <input type="number" min="0" step="1" placeholder="Away score" value={form.awayTeamScore} onChange={(e) => setForm((s:any)=>({...s, awayTeamScore:e.target.value}))} className="rounded-xl bg-sd-bg border border-sd-border px-3 py-2 text-sm w-1/2" />
         </div>
+        <input placeholder="Actual result (optional)" value={form.actualResult || ""} onChange={(e) => setForm((s:any)=>({...s, actualResult:e.target.value}))} className="rounded-xl bg-sd-bg border border-sd-border px-3 py-2 text-sm" />
         <button className="md:col-span-2 bg-sd-green text-sd-bg font-bold py-2.5 rounded-full">{editing ? "Update match" : "Create match"}</button>
         {editing && <button type="button" onClick={()=>{setEditing(null); setForm(empty);}} className="md:col-span-2 border border-sd-border py-2 rounded-full text-sm">Cancel edit</button>}
         {msg && <div className="md:col-span-2 text-sm text-emerald-400">{msg}</div>}

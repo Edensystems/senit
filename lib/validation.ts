@@ -20,7 +20,7 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 }).refine((d) => d.email || d.phoneNumber || d.identifier, { message: "Email or phone required", path: ["identifier"] });
 
-export const matchSchema = z.object({
+export const matchSchemaBase = z.object({
   homeTeam: z.string().trim().min(2).max(100),
   awayTeam: z.string().trim().min(2).max(100),
   leagueName: z.string().trim().max(100).optional().nullable(),
@@ -34,6 +34,18 @@ export const matchSchema = z.object({
   awayTeamScore: z.number().int().min(0).nullable().optional(),
   actualResult: z.string().trim().max(200).optional().nullable(),
   isPublished: z.boolean().default(false),
+});
+
+export const matchSchema = matchSchemaBase.superRefine((data, ctx) => {
+  if (data.resultStatus === "WON" || data.resultStatus === "LOST") {
+    if (data.homeTeamScore == null || data.awayTeamScore == null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Both final scores are required for WON or LOST results",
+        path: data.homeTeamScore == null ? ["homeTeamScore"] : ["awayTeamScore"],
+      });
+    }
+  }
 });
 
 export const planUpdateSchema = z.object({

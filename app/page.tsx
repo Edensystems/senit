@@ -81,7 +81,13 @@ async function getPlansSafe(countryCode: string, symbol: string) {
 async function getWinningSafe(hasVip: boolean) {
   try {
     const winning = await prisma.match.findMany({
-      where: { isPublished: true, resultStatus: "WON", isArchived: false },
+      where: {
+        isPublished: true,
+        resultStatus: "WON",
+        isArchived: false,
+        homeTeamScore: { not: null },
+        awayTeamScore: { not: null },
+      },
       orderBy: [{ matchDate: "desc" }, { kickoffTime: "desc" }],
       take: 24,
       select: {
@@ -108,7 +114,7 @@ async function getWinningSafe(hasVip: boolean) {
         prediction: locked ? null : m.prediction,
         isLocked: locked,
       };
-    });
+    }).filter((m: any) => Number.isInteger(m.homeTeamScore) && m.homeTeamScore >= 0 && Number.isInteger(m.awayTeamScore) && m.awayTeamScore >= 0);
   } catch (e: any) {
     console.warn("[page] getWinning DB unavailable:", e?.message?.slice(0, 300));
     return [];

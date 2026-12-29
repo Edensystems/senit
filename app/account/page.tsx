@@ -26,6 +26,7 @@ export default async function AccountPage() {
     ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
     userCountry: user?.countryCode || null,
     userCountrySource: user?.countrySource || null,
+    userTimezone: user?.timezone || null,
   });
 
   return (

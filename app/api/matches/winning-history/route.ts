@@ -12,7 +12,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const items = await prisma.match.findMany({
-      where: { isPublished: true, resultStatus: "WON", isArchived: false },
+      where: {
+        isPublished: true,
+        resultStatus: "WON",
+        isArchived: false,
+        homeTeamScore: { not: null },
+        awayTeamScore: { not: null },
+      },
       orderBy: [{ matchDate: "desc" }, { kickoffTime: "desc" }],
       take: 50,
       select: {
@@ -40,7 +46,7 @@ export async function GET(req: NextRequest) {
         prediction: locked ? null : m.prediction,
         isLocked: locked,
       };
-    });
+    }).filter((m: any) => Number.isInteger(m.homeTeamScore) && m.homeTeamScore >= 0 && Number.isInteger(m.awayTeamScore) && m.awayTeamScore >= 0);
     return NextResponse.json({ hasVip, matches: sanitized });
   } catch (e: any) {
     console.warn("[winning-history] DB error:", e?.message?.slice(0, 300));

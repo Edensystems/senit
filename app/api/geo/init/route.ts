@@ -7,14 +7,16 @@ export async function GET(req: NextRequest) {
   const session = await getSession().catch(() => null);
   let userCountry: string | null = null;
   let userCountrySource: string | null = null;
+  let userTimezone: string | null = null;
   if (session) {
     try {
       const user = await prisma.user.findUnique({
         where: { id: session.userId },
-        select: { countryCode: true, countrySource: true },
+        select: { countryCode: true, countrySource: true, timezone: true },
       });
       userCountry = user?.countryCode || null;
       userCountrySource = user?.countrySource || null;
+      userTimezone = user?.timezone || null;
     } catch {}
   }
   const result = await resolveRegionalContext({
@@ -23,11 +25,8 @@ export async function GET(req: NextRequest) {
     ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || null,
     userCountry,
     userCountrySource,
+    userTimezone,
   });
   const res = NextResponse.json({ regional: result.regional, source: result.source, countryCode: result.regional.countryCode });
-  // Ensure cookie is set for next SSR
-  if (!req.cookies.get("sd_country")?.value) {
-    res.cookies.set("sd_country", result.regional.countryCode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
-  }
   return res;
 }

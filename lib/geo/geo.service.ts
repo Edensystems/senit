@@ -9,8 +9,8 @@ export type GeoInitResult = {
 };
 
 const IP_CACHE_TTL_MS = 1000 * 60 * 60; // 1h
-const ipCountryCache = new Map<string, { code: string | null; at: number }>();
-const ipPending = new Map<string, Promise<string | null>>();
+const ipLocalizationCache = new Map<string, { countryCode: string | null; timezone: string | null; at: number }>();
+const ipPending = new Map<string, Promise<{ countryCode: string | null; timezone: string | null }>>();
 
 const DB_ENABLED_TTL_MS = 1000 * 60; // 60s
 let dbEnabledCache: { map: Map<string, boolean>; at: number } | null = null;
@@ -22,12 +22,21 @@ function isPrivateIp(ip: string): boolean {
   return false;
 }
 
-export async function lookupIpCountry(ip: string | null | undefined): Promise<string | null> {
-  if (!ip || isPrivateIp(ip)) return null;
+function isValidTimezone(timezone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: timezone }).format();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function lookupIpLocalization(ip: string | null | undefined): Promise<{ countryCode: string | null; timezone: string | null }> {
+  if (!ip || isPrivateIp(ip)) return { countryCode: null, timezone: null };
   const key = ip.trim();
-  const cached = ipCountryCache.get(key);
+  const cached = ipLocalizationCache.get(key);
   if (cached && Date.now() - cached.at < IP_CACHE_TTL_MS) {
-    return cached.code;
+    return { countryCode: cached.countryCode, timezone: cached.timezone };
   }
   if (ipPending.has(key)) return ipPending.get(key)!;
 
@@ -41,12 +50,13 @@ export async function lookupIpCountry(ip: string | null | undefined): Promise<st
       const res = await fetch(endpoint, { signal: controller.signal, cache: "no-store" });
       clearTimeout(timer);
       if (!res.ok) {
-        ipCountryCache.set(key, { code: null, at: Date.now() });
-        return null;
+        ipLocalizationCache.set(key, { countryCode: null, timezone: null, at: Date.now() });
+        return { countryCode: null, timezone: null };
       }
       const text = (await res.text()).trim().toUpperCase();
       // Support either plain 2-letter text or JSON { country_code / country / countryCode }
       let code: string | null = null;
+      let timezone: string | null = null;
       if (/^[A-Z]{2}$/.test(text)) {
         code = text;
       } else {
@@ -54,13 +64,15 @@ export async function lookupIpCountry(ip: string | null | undefined): Promise<st
           const j = JSON.parse(text);
           const raw = j.country_code || j.countryCode || j.country;
           if (typeof raw === "string" && /^[A-Z]{2}$/i.test(raw.trim())) code = raw.trim().toUpperCase();
+          const rawTimezone = j.timezone || j.time_zone;
+          if (typeof rawTimezone === "string" && isValidTimezone(rawTimezone)) timezone = rawTimezone;
         } catch {}
       }
-      ipCountryCache.set(key, { code, at: Date.now() });
-      return code;
+      ipLocalizationCache.set(key, { countryCode: code, timezone, at: Date.now() });
+      return { countryCode: code, timezone };
     } catch {
-      ipCountryCache.set(key, { code: null, at: Date.now() });
-      return null;
+      ipLocalizationCache.set(key, { countryCode: null, timezone: null, at: Date.now() });
+      return { countryCode: null, timezone: null };
     }
   })();
 
@@ -70,6 +82,10 @@ export async function lookupIpCountry(ip: string | null | undefined): Promise<st
   } finally {
     ipPending.delete(key);
   }
+}
+
+export async function lookupIpCountry(ip: string | null | undefined): Promise<string | null> {
+  return (await lookupIpLocalization(ip)).countryCode;
 }
 
 export async function getCountryEnabledMap(): Promise<Map<string, boolean>> {
@@ -114,54 +130,79 @@ export async function resolveRegionalContext(req: {
   ip?: string | null;
   userCountry?: string | null;
   userCountrySource?: string | null;
+  userTimezone?: string | null;
 }): Promise<GeoInitResult> {
   const getH = (k: string) => {
     if ((req.headers as Headers)?.get) return (req.headers as Headers).get(k) || (req.headers as Headers).get(k.toLowerCase());
     return (req.headers as any)[k] || (req.headers as any)[k.toLowerCase()];
   };
 
-  // 1. Valid saved user country preference (cookie or explicit user profile preference)
+  // 1. Explicit account preference takes priority over temporary/session detection.
+  if (req.userCountry && req.userCountrySource === "preference") {
+    const cfg = getRegionalConfig(req.userCountry);
+    if (cfg) {
+      const timezone = req.userTimezone && isValidTimezone(req.userTimezone) ? req.userTimezone : cfg.timezone;
+      const regional = timezone === cfg.timezone ? cfg : { ...cfg, timezone };
+      return { regional: await applyAvailability(regional), source: "preference", ipCountry: null };
+    }
+  }
+
+  // 2. Valid explicitly selected session/cookie preference.
   const cookieHeader = getH("cookie");
-  const pref = (req.cookies?.get?.("sd_country")?.value as string) || parseCookie(cookieHeader, "sd_country") || (req as any).cookies?.sd_country;
+  const cookieSource = (req.cookies?.get?.("sd_country_source")?.value as string) || parseCookie(cookieHeader, "sd_country_source");
+  const pref = cookieSource === "manual"
+    ? ((req.cookies?.get?.("sd_country")?.value as string) || parseCookie(cookieHeader, "sd_country") || (req as any).cookies?.sd_country)
+    : null;
   if (pref) {
     const cfg = getRegionalConfig(pref);
     if (cfg) {
       return { regional: await applyAvailability(cfg), source: "preference", ipCountry: null };
     }
   }
-  if (req.userCountry && req.userCountrySource === "preference") {
-    const cfg = getRegionalConfig(req.userCountry);
-    if (cfg) {
-      return { regional: await applyAvailability(cfg), source: "preference", ipCountry: null };
-    }
-  }
 
-  // 2. Current IP-based country detection (trusted proxy headers first, then IP geolocation provider)
+  // 3. Current IP-based country detection (trusted proxy headers first, then IP geolocation provider)
   const headerIpCountry =
     getH("x-vercel-ip-country") ||
     getH("cf-ipcountry") ||
     getH("cloudfront-viewer-country") ||
     null;
-  const detectedIpCountry = headerIpCountry && headerIpCountry !== "XX"
-    ? headerIpCountry.toUpperCase()
-    : await lookupIpCountry(req.ip);
+  const headerIpTimezone = getH("x-vercel-ip-timezone") || getH("cf-timezone") || null;
+  const ipLocalization = headerIpCountry && headerIpCountry !== "XX"
+    ? {
+        countryCode: headerIpCountry.toUpperCase(),
+        timezone: headerIpTimezone && isValidTimezone(headerIpTimezone) ? headerIpTimezone : null,
+      }
+    : await lookupIpLocalization(req.ip);
+  const detectedIpCountry = ipLocalization.countryCode;
 
   if (detectedIpCountry) {
     const cfg = getRegionalConfig(detectedIpCountry);
     if (cfg) {
-      return { regional: await applyAvailability(cfg), source: "ip", ipCountry: detectedIpCountry };
+      const timezone = req.userTimezone && isValidTimezone(req.userTimezone)
+        ? req.userTimezone
+        : ipLocalization.timezone && isValidTimezone(ipLocalization.timezone)
+          ? ipLocalization.timezone
+          : cfg.timezone;
+      const regional = timezone === cfg.timezone ? cfg : { ...cfg, timezone };
+      return {
+        regional: await applyAvailability(regional),
+        source: req.userTimezone ? "preference" : "ip",
+        ipCountry: detectedIpCountry,
+      };
     }
   }
 
-  // 3. Existing verified account country
+  // 4. Existing account country when it was not explicitly user-selected.
   if (req.userCountry) {
     const cfg = getRegionalConfig(req.userCountry);
     if (cfg) {
-      return { regional: await applyAvailability(cfg), source: "profile" };
+      const timezone = req.userTimezone && isValidTimezone(req.userTimezone) ? req.userTimezone : cfg.timezone;
+      const regional = timezone === cfg.timezone ? cfg : { ...cfg, timezone };
+      return { regional: await applyAvailability(regional), source: "profile" };
     }
   }
 
-  // 4. Browser locale as a weak fallback
+  // 5. Browser locale as a weak fallback
   const lang = getH("accept-language") || "";
   const m = lang.match(/([a-z]{2})[-_]([A-Z]{2})/i);
   if (m) {
@@ -170,7 +211,7 @@ export async function resolveRegionalContext(req: {
     if (cfg) return { regional: await applyAvailability(cfg), source: "locale" };
   }
 
-  // 5. Configured platform default country and currency
+  // 6. Configured platform default country and currency
   const def = getRegionalConfig(DEFAULT_COUNTRY.code)!;
   return { regional: await applyAvailability(def), source: "default" };
 }

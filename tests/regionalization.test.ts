@@ -18,7 +18,10 @@ afterEach(() => {
 
 describe("M14 geolocation", () => {
   it("NG via sd_country preference", async () => {
-    const r: any = await resolveRegionalContext({ headers: { get: () => null } as any, cookies: { get: (n: string) => (n === "sd_country" ? { value: "NG" } : undefined) } as any });
+    const r: any = await resolveRegionalContext({
+      headers: { get: () => null } as any,
+      cookies: { get: (n: string) => n === "sd_country" ? { value: "NG" } : n === "sd_country_source" ? { value: "manual" } : undefined } as any,
+    });
     expect(r.regional.countryCode).toBe("NG");
     expect(r.source).toBe("preference");
   });
@@ -58,10 +61,43 @@ describe("M14 geolocation", () => {
   });
   it("manual override preserved over IP", async () => {
     const h = new Map([["x-vercel-ip-country", "NG"]]);
-    const req: any = { headers: { get: (k: string) => h.get(k) || null }, cookies: { get: (n: string) => (n === "sd_country" ? { value: "TZ" } : undefined) } as any };
+    const req: any = {
+      headers: { get: (k: string) => h.get(k) || null },
+      cookies: { get: (n: string) => n === "sd_country" ? { value: "TZ" } : n === "sd_country_source" ? { value: "manual" } : undefined } as any,
+    };
     const r = await resolveRegionalContext(req);
     expect(r.regional.countryCode).toBe("TZ");
     expect(r.source).toBe("preference");
+  });
+  it("saved account preference takes priority over stale session cookie", async () => {
+    const h = new Map([["x-vercel-ip-country", "NG"]]);
+    const req: any = {
+      headers: { get: (k: string) => h.get(k) || null },
+      cookies: { get: (n: string) => (n === "sd_country" ? { value: "TZ" } : undefined) },
+      userCountry: "GH",
+      userCountrySource: "preference",
+    };
+    const r = await resolveRegionalContext(req);
+    expect(r.regional.countryCode).toBe("GH");
+    expect(r.source).toBe("preference");
+  });
+  it("IP-detected Kenya resolves to Africa/Nairobi", async () => {
+    const h = new Map([["x-vercel-ip-country", "KE"]]);
+    const req: any = { headers: { get: (k: string) => h.get(k) || null }, cookies: { get: () => undefined } };
+    const r = await resolveRegionalContext(req);
+    expect(r.regional.countryCode).toBe("KE");
+    expect(r.regional.timezone).toBe("Africa/Nairobi");
+  });
+  it("explicit timezone preference overrides IP timezone mapping", async () => {
+    const h = new Map([["x-vercel-ip-country", "KE"]]);
+    const req: any = {
+      headers: { get: (k: string) => h.get(k) || null },
+      cookies: { get: () => undefined },
+      userTimezone: "Europe/London",
+    };
+    const r = await resolveRegionalContext(req);
+    expect(r.regional.countryCode).toBe("KE");
+    expect(r.regional.timezone).toBe("Europe/London");
   });
   it("new session without cookie re-detects via IP", async () => {
     const h = new Map([["cf-ipcountry", "NG"]]);

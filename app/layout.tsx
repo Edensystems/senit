@@ -37,12 +37,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const c = cookies();
     let userCountry: string | null = null;
     let userCountrySource: string | null = null;
+    let userTimezone: string | null = null;
     if (session) {
       try {
         const { prisma } = await import("@/lib/prisma");
-        const u = await prisma.user.findUnique({ where: { id: session.userId }, select: { countryCode: true, countrySource: true } });
+        const u = await prisma.user.findUnique({ where: { id: session.userId }, select: { countryCode: true, countrySource: true, timezone: true } });
         userCountry = u?.countryCode || null;
         userCountrySource = u?.countrySource || null;
+        userTimezone = u?.timezone || null;
       } catch {}
     }
     const ctx = await resolveRegionalContext({
@@ -51,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
       userCountry,
       userCountrySource,
+      userTimezone,
     });
     initialRegional = ctx.regional;
     initialSource = ctx.source;

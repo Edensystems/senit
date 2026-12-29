@@ -13,7 +13,16 @@ export async function POST(req: NextRequest) {
   if (!cfg) return NextResponse.json({ error: "Invalid country", code: "VALIDATION_ERROR" }, { status: 400 });
 
   const currency = typeof body.currency === "string" && body.currency.trim().length === 3 ? body.currency.trim().toUpperCase() : cfg.currency;
-  const timezone = typeof body.timezone === "string" && body.timezone.trim() ? body.timezone.trim() : cfg.timezone;
+  const requestedTimezone = typeof body.timezone === "string" ? body.timezone.trim() : "";
+  let timezone = cfg.timezone;
+  if (requestedTimezone) {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: requestedTimezone }).format();
+      timezone = requestedTimezone;
+    } catch {
+      return NextResponse.json({ error: "Invalid timezone", code: "VALIDATION_ERROR" }, { status: 400 });
+    }
+  }
 
   try {
     await prisma.user.update({
@@ -31,6 +40,7 @@ export async function POST(req: NextRequest) {
 
   const res = NextResponse.json({ success: true, countryCode: cfg.countryCode, currency, timezone, regional: cfg });
   res.cookies.set("sd_country", cfg.countryCode, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  res.cookies.set("sd_country_source", "manual", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   return res;
 }
 

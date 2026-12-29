@@ -4,6 +4,7 @@ import { LEGAL_CONFIG } from "@/lib/legal-config";
 import SocialLinks from "./SocialLinks";
 import ContentImage from "./ContentImage";
 import { getPublicPaymentMethods } from "@/lib/website-content";
+import RegionalFooterDetails from "./RegionalFooterDetails";
 
 export default async function Footer() {
   let paymentMethods: Awaited<ReturnType<typeof getPublicPaymentMethods>> = [];
@@ -67,7 +68,7 @@ export default async function Footer() {
             <li><Link href="/terms-and-conditions" className="hover:text-white">Terms and Conditions</Link></li>
             <li><Link href="/privacy-policy" className="hover:text-white">Privacy Policy</Link></li>
             <li>Contact: {LEGAL_CONFIG.supportEmail}</li>
-            <li>Timezone: Africa/Nairobi · Currency: KES</li>
+            <RegionalFooterDetails />
           </ul>
         </div>
       </div>
