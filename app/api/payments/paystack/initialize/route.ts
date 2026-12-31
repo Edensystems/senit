@@ -86,6 +86,8 @@ export async function POST(req: NextRequest) {
     checkout_url: outcome.checkoutUrl,
     checkoutUrl: outcome.checkoutUrl,
     authorizationUrl: outcome.checkoutUrl,
+    access_code: outcome.accessCode,
+    accessCode: outcome.accessCode,
     amount: outcome.amount,
     amountInSubunits: outcome.amountInSubunits,
     currency: outcome.currency,

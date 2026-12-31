@@ -41,6 +41,54 @@ type GatewayOption = {
   checkoutType: "redirect" | "prompt_or_redirect";
 };
 
+type PaystackPopup = {
+  resumeTransaction: (
+    accessCode: string,
+    callbacks: {
+      onSuccess: (transaction: { reference?: string }) => void;
+      onCancel: () => void;
+      onLoad: () => void;
+      onError: (error: { message?: string }) => void;
+    }
+  ) => void;
+};
+
+declare global {
+  interface Window {
+    PaystackPop?: new () => PaystackPopup;
+  }
+}
+
+function loadPaystackPopup(): Promise<void> {
+  if (window.PaystackPop) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://js.paystack.co/v2/inline.js"]');
+    const handleLoad = () => resolve();
+    const handleError = () => reject(new Error("Unable to load Paystack secure checkout."));
+
+    if (existing) {
+      if (existing.dataset.loaded === "true") {
+        resolve();
+        return;
+      }
+      existing.addEventListener("load", handleLoad, { once: true });
+      existing.addEventListener("error", handleError, { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://js.paystack.co/v2/inline.js";
+    script.async = true;
+    script.addEventListener("load", () => {
+      script.dataset.loaded = "true";
+      resolve();
+    }, { once: true });
+    script.addEventListener("error", handleError, { once: true });
+    document.head.appendChild(script);
+  });
+}
+
 function durationLabel(p: Plan) {
   if (p.durationValue && p.durationUnit) {
     const v = p.durationValue;
@@ -207,16 +255,61 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
         throw new Error(txt.slice(0, 200) || "Payment init failed");
       }
       if (!res.ok) throw new Error(j?.error || j?.message || `Payment failed (${res.status})`);
-      setMsg(
-        activeGateway.provider === "PAYSTACK"
-          ? "Redirecting to Paystack secure checkout…"
-          : "Payment initiated — complete the prompt or checkout flow. Redirecting…"
-      );
       const ref = j.reference || j.data?.reference;
       const redirectUrl = j.checkout_url || j.checkoutUrl || j.authorizationUrl;
-      if (redirectUrl) window.location.href = redirectUrl;
-      else if (ref) router.push(`/payment/result?ref=${encodeURIComponent(ref)}&provider=${activeGateway.provider}`);
-      else router.push(`/payment/result?ref=${encodeURIComponent(j.reference || "")}`);
+      if (activeGateway.provider === "PAYSTACK") {
+        const accessCode = j.access_code || j.accessCode || j.data?.access_code;
+        if (!accessCode) {
+          throw new Error("Paystack checkout did not provide a secure session.");
+        }
+
+        if (String(accessCode).startsWith("mock_access_") && redirectUrl) {
+          setMsg("Opening mock payment checkout…");
+          window.location.href = redirectUrl;
+          return;
+        }
+
+        await loadPaystackPopup();
+        const popup = new window.PaystackPop!();
+        setMsg("Complete payment in the secure Paystack window.");
+        popup.resumeTransaction(accessCode, {
+          onLoad: () => setLoading(false),
+          onCancel: () => {
+            setLoading(false);
+            setMsg("Payment cancelled. You can try again.");
+          },
+          onError: (popupError) => {
+            setLoading(false);
+            setError(popupError.message || "Paystack checkout failed to load.");
+          },
+          onSuccess: async (transaction) => {
+            setLoading(true);
+            setMsg("Verifying payment…");
+            try {
+              const callback = await fetch("/api/payments/paystack/callback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reference: transaction.reference || ref }),
+              });
+              const callbackData = await callback.json().catch(() => null);
+              if (!callback.ok || !callbackData?.success) {
+                throw new Error(callbackData?.error || "Unable to verify payment.");
+              }
+              router.push(`/payment/result?ref=${encodeURIComponent(transaction.reference || ref)}&provider=PAYSTACK`);
+            } catch (callbackError: any) {
+              setLoading(false);
+              setError(callbackError.message || "Unable to verify payment.");
+            }
+          },
+        });
+      } else if (redirectUrl) {
+        setMsg("Payment initiated — complete the prompt or checkout flow.");
+        window.location.href = redirectUrl;
+      } else if (ref) {
+        router.push(`/payment/result?ref=${encodeURIComponent(ref)}&provider=${activeGateway.provider}`);
+      } else {
+        router.push(`/payment/result?ref=${encodeURIComponent(j.reference || "")}`);
+      }
     } catch (e: any) {
       if (String(e.message).includes("Unauthorized")) router.push(`/login?next=${encodeURIComponent(`/checkout/${selectedPlan.id}`)}`);
       setError(e.message);

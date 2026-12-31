@@ -53,6 +53,7 @@ export type OrchestratorInitOutcome =
       providerReference: string | null;
       status: string;
       checkoutUrl: string | null;
+      accessCode: string | null;
       amount: string;
       amountInSubunits: number;
       currency: string;
@@ -315,6 +316,7 @@ export async function initializeOrchestratedPayment(input: OrchestratorInitInput
     providerReference: initRes.providerReference,
     status: "PENDING",
     checkoutUrl: initRes.checkoutUrl,
+    accessCode: initRes.accessCode || null,
     amount: amountStr,
     amountInSubunits,
     currency,
