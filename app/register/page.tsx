@@ -72,7 +72,7 @@ export default function RegisterPage() {
 
   return (
     <div className="max-w-md mx-auto px-4 py-10 ">
-      <h1 className="text-2xl font-black self-center">Create account</h1>
+      <h1 className="text-2xl font-black ">Create account</h1>
       <p className="text-sm text-sd-muted mt-1">
         Join {SITE_NAME} for VIP predictions.
       </p>

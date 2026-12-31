@@ -7,7 +7,7 @@ import { getAllRegionalConfigs, getRegionalConfig } from "@/lib/geo/country-conf
 import { validateInternationalPhone } from "@/lib/phone";
 import { parseBenefits } from "@/lib/benefits";
 import { SITE_NAME } from "@/lib/site-config";
-import { channelLabel, channelRequiresPhone, paymentInstruction } from "@/lib/checkout-logic";
+import { channelRequiresPhone, paymentInstruction } from "@/lib/checkout-logic";
 
 type Plan = {
   id: string;
@@ -143,16 +143,6 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
     }
   }, [activeGateway, paymentMethod]);
 
-  function selectGateway(provider: "KORA" | "PAYSTACK") {
-    if (provider === selectedProvider) return;
-    const g = gateways.find((x) => x.provider === provider);
-    if (!g) return;
-    setSelectedProvider(provider);
-    setPaymentMethod(g.channels[0] || "");
-    setError(null);
-    setMsg(null);
-  }
-
   function selectPlan(id: string) {
     setSelectedPlanId(id);
     setError(null);
@@ -267,74 +257,6 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
             </select>
           </div>
 
-          {/* Gateway selection */}
-          <div className="mt-7">
-            <h2 className="text-sm font-bold text-white">Payment Gateway</h2>
-            {optionsLoading ? (
-              <div className="mt-3 h-14 animate-pulse rounded-2xl bg-white/5" />
-            ) : gateways.length === 0 ? (
-              <div className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-                {unavailableReason || `Payments are not available in ${activeCfg.country}.`}
-              </div>
-            ) : (
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                {gateways.map((g) => {
-                  const isSelected = activeGateway?.provider === g.provider;
-                  return (
-                    <button
-                      type="button"
-                      key={g.provider}
-                      onClick={() => selectGateway(g.provider)}
-                      disabled={loading}
-                      className={`relative rounded-2xl border px-4 py-3 text-left transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-400/60 ${
-                        isSelected
-                          ? "border-blue-500 bg-blue-500/15 text-white shadow-[0_0_0_1px_rgba(59,130,246,0.35)]"
-                          : "border-white/10 bg-[#0B0F14] text-slate-400 hover:border-white/25 hover:text-white"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold">{g.label}</span>
-                        {g.isDefault && (
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Default</span>
-                        )}
-                      </div>                    
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Channel selection */}
-          {activeGateway && (
-            <div className="mt-6">
-              <h2 className="text-sm font-bold text-white">Payment Channel</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {activeGateway.channels.map((ch) => {
-                  const isSelected = paymentMethod === ch;
-                  return (
-                    <button
-                      type="button"
-                      key={ch}
-                      onClick={() => {
-                        setPaymentMethod(ch);
-                        setError(null);
-                      }}
-                      disabled={loading}
-                      className={`rounded-full border px-4 py-2 text-xs font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-blue-400/60 ${
-                        isSelected
-                          ? "border-blue-500 bg-blue-500/20 text-white"
-                          : "border-white/10 bg-[#0B0F14] text-slate-400 hover:border-white/25 hover:text-white"
-                      }`}
-                    >
-                      {channelLabel(ch)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* Subscription plan selection */}
           <div className="mt-7">
             <h2 className="text-sm font-bold text-white">Subscription Plan</h2>
@@ -376,12 +298,7 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
           </div>
 
           {/* Selected plan summary */}
-          <div className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">Selected Plan</div>
-            <div className="mt-1 text-sm font-bold text-white">
-              GET {durationLabel(selectedPlan).toUpperCase()} SUBSCRIPTION FOR {displayCurrency} {displayAmount}
-            </div>
-          </div>
+          
 
           {/* Conditional phone number input */}
           {phoneRequired && (
@@ -422,11 +339,7 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
             {loading ? "Initializing payment…" : `Pay Now — ${formattedPrice}`}
           </button>
 
-          <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
-            {paymentInstruction(activeGateway?.provider || null, paymentMethod || null)}
-            <br />
-            VIP activates only after the payment is independently verified. Do not close this page while payment is in progress.
-          </p>
+          
           <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
             By proceeding with this purchase, you agree to the{" "}
             <Link href="/terms-and-conditions" target="_blank" className="text-emerald-400 underline">Terms and Conditions</Link>
