@@ -353,7 +353,7 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
           {/* Subscription plan selection */}
           <div className="mt-7">
             <h2 className="text-sm font-bold text-white">Subscription Plan</h2>
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {plans.map((p) => {
                 const isSelected = selectedPlanId === p.id;
                 const pPrice = p.localizedPrice || p.price;
@@ -364,26 +364,23 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
                     key={p.id}
                     onClick={() => selectPlan(p.id)}
                     disabled={loading}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 ${
+                    aria-pressed={isSelected}
+                    className={`relative flex h-full w-full flex-col items-start justify-between gap-4 rounded-2xl border px-4 py-4 text-left transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 ${
                       isSelected
-                        ? "border-emerald-500 bg-emerald-500/10 text-white"
-                        : "border-white/10 bg-[#0B0F14] text-slate-300 hover:border-white/25"
+                        ? "border-emerald-500 bg-emerald-500/15 text-white shadow-[0_0_0_1px_rgba(16,185,129,0.35)]"
+                        : "border-white/10 bg-emerald-300/10 text-slate-300 hover:border-white/25"
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold">{p.name} for {durationLabel(p)}</span>
-                        {(p.badge || p.isPopular) && (
-                          <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                            {p.badge || "Recommended"}
-                          </span>
-                        )}
-                      </div>
+                    
+                    <div className="min-w-0 pr-14">
+                      <span className="self-center font-bold">{p.name} </span>
+                      {(p.badge || p.isPopular) && (
+                        <span className="mt-2 block w-fit rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                          for {durationLabel(p)}
+                        </span>
+                      )}
                     </div>
-                    <div className="shrink-0 text-right">
-                      <div className="font-black text-white">{formatCurrency(pPrice, pCurrency)}</div>
-                      
-                    </div>
+                    <div className="text-lg font-black text-white">{formatCurrency(pPrice, pCurrency)}</div>
                   </button>
                 );
               })}
@@ -394,7 +391,8 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
           
 
           {/* Conditional phone number input */}
-          {phoneRequired && (
+          {/*
+        {phoneRequired && (
             <div className="mt-6">
               <label htmlFor="checkout-phone" className="text-sm font-bold text-white">Phone Number</label>
               <div className="mt-2 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0B0F14] px-3 focus-within:border-blue-400">
@@ -418,6 +416,7 @@ export default function CheckoutClient({ plan, user, initialCountryCode }: { pla
               <p className="mt-1.5 text-[11px] text-slate-500">Enter the number that should receive the payment request. You can use a different number from your profile.</p>
             </div>
           )}
+          */}
 
           {error && <div className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</div>}
           {msg && <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">{msg}</div>}
